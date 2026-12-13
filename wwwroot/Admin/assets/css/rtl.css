@@ -1,0 +1,125 @@
+/* =====================================================================
+   Right-to-left (Arabic) overrides for the dashboard.
+   Loaded only when the dashboard language is Arabic (html[dir=rtl]).
+   Mirrors the left/right rules of style.css, admin-custom.css and manage.css.
+   ===================================================================== */
+
+/* ---------- Layout: side menu on the right ---------- */
+[dir="rtl"] .sidebar {
+  left: auto;
+  right: 0;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+[dir="rtl"] .main,
+[dir="rtl"] .footer {
+  margin-left: 0;
+  margin-right: 240px;
+  transition: margin-right .25s ease;
+}
+[dir="rtl"] .sidebar.collapsed ~ .main,
+[dir="rtl"] .sidebar.collapsed ~ .footer {
+  margin-left: 0;
+  margin-right: 80px;
+}
+@media (max-width: 900px) {
+  [dir="rtl"] .sidebar { transform: translateX(100%); }
+  [dir="rtl"] .sidebar.show { transform: translateX(0); }
+  [dir="rtl"] .main,
+  [dir="rtl"] .footer { margin-right: 0 !important; }
+}
+
+/* ---------- Top bar ---------- */
+[dir="rtl"] .nav-badge { right: auto; left: -4px; }
+[dir="rtl"] .admin-toast {
+  right: auto;
+  left: 24px;
+  border-left: 1px solid var(--border);
+  border-right: 4px solid var(--success);
+}
+[dir="rtl"] .admin-toast.error { border-right-color: var(--danger); }
+[dir="rtl"] .theme-toggle { right: auto; left: 20px; }
+
+/* ---------- Tables & lists ---------- */
+[dir="rtl"] .custom-table th,
+[dir="rtl"] .mg-table th { text-align: right; }
+[dir="rtl"] .mg-table .num,
+[dir="rtl"] .mg-table th.num,
+[dir="rtl"] .mg-table .end,
+[dir="rtl"] .chart-data-table th:last-child,
+[dir="rtl"] .mg-kv .v,
+[dir="rtl"] .wc-msg-time { text-align: left; }
+@media (max-width: 767px) {
+  [dir="rtl"] .mg-table.stack td { text-align: right !important; }
+}
+[dir="rtl"] .validation-summary-errors ul,
+[dir="rtl"] .auth-errors ul,
+[dir="rtl"] .mg-errors ul { padding-left: 0; padding-right: 18px; }
+
+/* ---------- Search boxes & inputs with icons ---------- */
+[dir="rtl"] .mg-search i,
+[dir="rtl"] .wc-search i,
+[dir="rtl"] .search-icon,
+[dir="rtl"] .search-box i { left: auto; right: 12px; }
+[dir="rtl"] .mg-search input { padding-left: 12px !important; padding-right: 36px !important; }
+[dir="rtl"] .wc-search input { padding-left: 12px; padding-right: 36px; }
+[dir="rtl"] .mg-toolbar select { padding-right: 12px; padding-left: 30px; }
+[dir="rtl"] .mg-prefix > span { left: auto; right: 13px; }
+[dir="rtl"] .mg-prefix > input { padding-left: 12px !important; padding-right: 30px !important; }
+[dir="rtl"] .mg-form .form-label .req { margin-left: 0; margin-right: 2px; }
+[dir="rtl"] .password-toggle { right: auto; left: 16px; }
+[dir="rtl"] .auth-form input[style*="padding-right"] { padding-right: 16px !important; padding-left: 48px !important; }
+
+/* numbers typed in inputs (prices, quantities, phones) stay left-to-right */
+[dir="rtl"] input[type="number"],
+[dir="rtl"] input[type="tel"],
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="date"] { direction: ltr; text-align: right; }
+
+/* ---------- Pictures ---------- */
+[dir="rtl"] .mg-tile .badge-cover { left: auto; right: 8px; }
+[dir="rtl"] .mg-tile .tools { right: auto; left: 8px; }
+
+/* ---------- Order timeline ---------- */
+[dir="rtl"] .mg-steps li { padding: 0 30px 18px 0; }
+[dir="rtl"] .mg-steps li:last-child { padding-bottom: 0; }
+[dir="rtl"] .mg-steps li::before { left: auto; right: 8px; }
+[dir="rtl"] .mg-steps .dot { left: auto; right: 0; }
+
+/* ---------- Settings ---------- */
+[dir="rtl"] .settings-nav-link.active { border-left: 0; border-right: 3px solid var(--accent); }
+[dir="rtl"] .toggle-switch { margin-right: 0; margin-left: 12px; }
+[dir="rtl"] .toggle-slider:before { left: auto; right: 4px; }
+[dir="rtl"] input:checked + .toggle-slider:before { transform: translateX(-24px); }
+
+/* ---------- Webmail & chat ---------- */
+[dir="rtl"] .mail-pane .mail-list { border-right: 0; border-left: 1px solid var(--border); }
+[dir="rtl"] .wc-sidebar { border-right: 0; border-left: 1px solid var(--border); }
+@media (max-width: 991px) { [dir="rtl"] .wc-sidebar { border-left: none; } }
+[dir="rtl"] .mail-item.selected { border-left: 0; border-right: 3px solid var(--accent); }
+[dir="rtl"] .email-meta { text-align: left; }
+[dir="rtl"] .wc-msg.out .wc-msg-time i { margin-left: 0; margin-right: 4px; }
+
+/* ---------- Icons that point a direction ---------- */
+[dir="rtl"] .bi-arrow-right::before,
+[dir="rtl"] .bi-arrow-left::before,
+[dir="rtl"] .bi-chevron-right.flip::before,
+[dir="rtl"] .bi-box-arrow-in-right::before,
+[dir="rtl"] .bi-box-arrow-right::before,
+[dir="rtl"] .bi-reply::before,
+[dir="rtl"] .bi-send::before { display: inline-block; transform: scaleX(-1); }
+[dir="rtl"] .mg-crumbs .bi-chevron-right::before { display: inline-block; transform: scaleX(-1); }
+
+/* ---------- Arabic type: a little more line height ---------- */
+html[lang="ar"] body { line-height: 1.6; }
+html[lang="ar"] .page-title h1,
+html[lang="ar"] .dash-head h1 { letter-spacing: 0; }
+
+/* Webmail search box */
+[dir="rtl"] .search-box input,
+[dir="rtl"] .webmail-search-input { padding: 10px 40px 10px 16px; }
+
+/* "#7" order numbers keep their order inside Arabic text */
+[dir="rtl"] .mg-id,
+[dir="rtl"] .mg-crumbs span,
+[dir="rtl"] .mg-link strong { direction: ltr; unicode-bidi: isolate; }
