@@ -1,0 +1,244 @@
+@model OrderDetailsViewModel
+@inject Microsoft.Extensions.Options.IOptions<StoreSettings> StoreOptions
+@{
+    var o = Model.Order;
+    var store = StoreOptions.Value;
+    ViewData["Title"] = T("Order #{0}", o.SalesInvoiceId);
+    var state = AdminUi.State(o.DeliveryDate);
+    var st = AdminUi.StatusPill(state);
+    var online = o.Notes.StartsWith("Online order", StringComparison.OrdinalIgnoreCase);
+    var available = Model.Products.Where(p => p.Qty > 0).ToList();
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs no-print">
+            <a asp-action="Index">@T("Orders")</a><i class="bi bi-chevron-right"></i><span>#@o.SalesInvoiceId</span>
+        </div>
+        <h1>@T("Order") <span class="mg-id">#@o.SalesInvoiceId</span></h1>
+        <p>
+            <span class="pill @st.Css"><i class="bi @st.Icon"></i> @st.Label</span>
+            @if (online)
+            {
+                <span class="pill pill-accent"><i class="bi bi-globe2"></i> @T("Online order")</span>
+            }
+            <span style="margin-inline-start: 6px">@T("Placed {0}", AdminUi.Date(o.Date))</span>
+        </p>
+    </div>
+    <div class="page-actions">
+        <button type="button" class="btn-secondary" data-print><i class="bi bi-printer"></i> @T("Print")</button>
+        <a asp-action="Edit" asp-route-id="@o.SalesInvoiceId" class="btn-secondary"><i class="bi bi-pencil"></i> @T("Edit")</a>
+        @if (state != AdminUi.OrderState.Delivered)
+        {
+            <form asp-action="SetDelivery" asp-route-id="@o.SalesInvoiceId" method="post">
+                <input type="hidden" name="mode" value="delivered" />
+                <button type="submit" class="btn-primary" disabled="@(Model.Lines.Count == 0)"><i class="bi bi-check2-circle"></i> @T("Mark delivered")</button>
+            </form>
+        }
+    </div>
+</div>
+
+<div class="print-only" style="margin-bottom: 18px">
+    <h2 style="margin: 0">@store.Name</h2>
+    <div>@store.Address @store.Phone @store.Email</div>
+</div>
+
+<div class="mg-layout">
+    <div>
+        <div class="mg-card">
+            <div class="mg-card-head">
+                <h2><i class="bi bi-bag"></i> @T("Products")</h2>
+                <span class="pill pill-muted">@N(Model.Units, "unit", "units")</span>
+            </div>
+
+            @if (Model.Lines.Count == 0)
+            {
+                <div class="mg-empty" style="padding: 32px 16px">
+                    <div class="ic"><i class="bi bi-bag-plus"></i></div>
+                    <h3>@T("No products in this order yet")</h3>
+                    <p>@T("Add the products below. Their stock is reduced automatically.")</p>
+                </div>
+            }
+            else
+            {
+                <div class="mg-table-wrap">
+                    <table class="mg-table stack">
+                        <thead>
+                            <tr>
+                                <th>@T("Product")</th>
+                                <th class="num">@T("Unit price")</th>
+                                <th class="num">@T("Qty")</th>
+                                <th class="num">@T("Total")</th>
+                                <th class="end no-print"><span class="visually-hidden">@T("Actions")</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var li = 0; li < Model.Lines.Count; li++)
+                            {
+                                var l = Model.Lines[li];
+                                <tr>
+                                    <td>
+                                        <div class="mg-cell">
+                                            <div class="mg-thumb">
+                                                @if (!string.IsNullOrEmpty(l.Image))
+                                                {
+                                                    <img src="@l.Image" alt="" loading="lazy" />
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-image"></i>
+                                                }
+                                            </div>
+                                            <div>
+                                                <a class="t ellipsis" asp-controller="Items" asp-action="Edit" asp-route-id="@l.ItemId">@l.Name</a>
+                                                <span class="s no-print">@T("{0} left in stock", l.InStock)</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="num" data-label="@T("Unit price")">@AdminUi.Money(l.UnitPrice)</td>
+                                    <td class="num" data-label="@T("Qty")">
+                                        <span class="mg-qty">
+                                            <button type="submit" form="minus-@li" class="mg-icon-btn no-print" style="width: 28px; height: 28px" title="@T("Remove one")" aria-label="@T("Remove one {0}", l.Name)"><i class="bi bi-dash"></i></button>
+                                            <span class="n">@l.Qty</span>
+                                            <button type="submit" form="plus-@li" class="mg-icon-btn no-print" style="width: 28px; height: 28px" title="@T("Add one")" aria-label="@T("Add one {0}", l.Name)" disabled="@(l.InStock <= 0)"><i class="bi bi-plus"></i></button>
+                                        </span>
+                                    </td>
+                                    <td class="num" data-label="@T("Total")"><strong>@AdminUi.Money(l.Total)</strong></td>
+                                    <td class="end no-print">
+                                        <form asp-action="RemoveLine" asp-route-id="@o.SalesInvoiceId" method="post"
+                                              data-confirm="@T("All {0} of “{1}” will be removed from the order and returned to stock.", N(l.Qty, "unit", "units"), l.Name)" data-confirm-title="@T("Remove this product?")" data-confirm-ok="@T("Remove")">
+                                            <input type="hidden" name="itemId" value="@l.ItemId" />
+                                            <input type="hidden" name="all" value="true" />
+                                            <button type="submit" class="mg-icon-btn danger" title="@T("Remove from order")" aria-label="@T("Remove {0} from the order", l.Name)"><i class="bi bi-x-lg"></i></button>
+                                        </form>
+                                        <form id="minus-@li" asp-action="RemoveLine" asp-route-id="@o.SalesInvoiceId" method="post" class="d-none">
+                                            <input type="hidden" name="itemId" value="@l.ItemId" />
+                                        </form>
+                                        <form id="plus-@li" asp-action="AddLine" asp-route-id="@o.SalesInvoiceId" method="post" class="d-none">
+                                            <input type="hidden" name="itemId" value="@l.ItemId" />
+                                            <input type="hidden" name="qty" value="1" />
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3">@T("Order total")</td>
+                                <td class="num">@AdminUi.Money(Model.Total)</td>
+                                <td class="no-print"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+
+            <div class="mg-card-body no-print" style="border-top: 1px solid var(--border)">
+                @if (available.Count == 0)
+                {
+                    <div class="mg-note warn"><i class="bi bi-box-seam"></i><div>@T("Every product is out of stock.") <a class="mg-link" asp-controller="Items" asp-action="Index">@T("Update the stock")</a> @T("to add products to this order.")</div></div>
+                }
+                else
+                {
+                    <form asp-action="AddLine" asp-route-id="@o.SalesInvoiceId" method="post" class="mg-form mg-add-line">
+                        <div class="full">
+                            <label class="form-label" for="addItem">@T("Add a product")</label>
+                            <select id="addItem" name="itemId" class="form-select" required>
+                                <option value="">@T("Choose a product…")</option>
+                                @foreach (var p in available)
+                                {
+                                    <option value="@p.ItemId">@p.ItemName · @AdminUi.Money(p.SalesPrice) · @T("{0} in stock", p.Qty)</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" for="addQty">@T("Quantity")</label>
+                            <input id="addQty" name="qty" type="number" min="1" max="50" value="1" class="form-control" required />
+                        </div>
+                        <button type="submit" class="btn-primary" style="height: 42px"><i class="bi bi-plus-lg"></i> @T("Add")</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(o.Notes))
+        {
+            <div class="mg-card">
+                <div class="mg-card-head"><h2><i class="bi bi-sticky"></i> @T("Notes")</h2></div>
+                <div class="mg-card-body" style="white-space: pre-line">@o.Notes</div>
+            </div>
+        }
+    </div>
+
+    <aside class="mg-side">
+        <div class="mg-card">
+            <div class="mg-card-head">
+                <h2><i class="bi bi-person"></i> @T("Customer")</h2>
+                <a class="mg-link no-print" asp-controller="Customers" asp-action="Edit" asp-route-id="@o.CustomerId" style="font-size: 13px">@T("Open")</a>
+            </div>
+            <div class="mg-card-body">
+                <div class="mg-cell" style="margin-bottom: 12px">
+                    <div class="mg-avatar">@AdminUi.Initial(o.Customer?.CustomerName)</div>
+                    <div>
+                        <span class="t">@o.Customer?.CustomerName</span>
+                        <span class="s">@T("{0} in total", N(Model.CustomerOrders, "order", "orders"))</span>
+                    </div>
+                </div>
+                <ul class="mg-kv">
+                    <li><span class="k">@T("Phone")</span><span class="v"><a class="mg-link ltr" href="tel:@o.Customer?.CustomerPhone">@o.Customer?.CustomerPhone</a></span></li>
+                    <li><span class="k">@T("Email")</span><span class="v"><a class="mg-link ltr" href="mailto:@o.Customer?.CustomerEmail">@o.Customer?.CustomerEmail</a></span></li>
+                    <li><span class="k">@T("Address")</span><span class="v">@o.Customer?.CustomerAddress</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="mg-card">
+            <div class="mg-card-head"><h2><i class="bi bi-truck"></i> @T("Delivery")</h2></div>
+            <div class="mg-card-body">
+                <ul class="mg-steps">
+                    <li class="done">
+                        <span class="dot"><i class="bi bi-check"></i></span>
+                        <div class="t">@T("Order placed")</div>
+                        <div class="s">@AdminUi.Date(o.Date)</div>
+                    </li>
+                    <li class="@(state == AdminUi.OrderState.Pending ? "now" : "done")">
+                        <span class="dot">@if (state != AdminUi.OrderState.Pending) { <i class="bi bi-check"></i> }</span>
+                        <div class="t">@T("Delivery date set")</div>
+                        <div class="s">@(o.DeliveryDate == null ? T("Not yet") : AdminUi.Date(o.DeliveryDate.Value))</div>
+                    </li>
+                    <li class="@(state == AdminUi.OrderState.Delivered ? "done" : state == AdminUi.OrderState.Scheduled ? "now" : "")">
+                        <span class="dot">@if (state == AdminUi.OrderState.Delivered) { <i class="bi bi-check"></i> }</span>
+                        <div class="t">@T("Delivered")</div>
+                        <div class="s">@(state == AdminUi.OrderState.Delivered ? AdminUi.Date(o.DeliveryDate!.Value) : T("Waiting"))</div>
+                    </li>
+                </ul>
+                @if (state != AdminUi.OrderState.Pending)
+                {
+                    <form asp-action="SetDelivery" asp-route-id="@o.SalesInvoiceId" method="post" class="no-print" style="margin-top: 14px"
+                          data-confirm="@T("The delivery date will be cleared and the order will show as pending.")" data-confirm-title="@T("Mark as pending?")" data-confirm-ok="@T("Mark pending")" data-confirm-neutral="1">
+                        <input type="hidden" name="mode" value="pending" />
+                        <button type="submit" class="btn-secondary mg-btn-sm"><i class="bi bi-arrow-counterclockwise"></i> @T("Mark as pending")</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <div class="mg-card">
+            <div class="mg-card-head"><h2><i class="bi bi-receipt"></i> @T("Summary")</h2></div>
+            <div class="mg-card-body">
+                <ul class="mg-kv">
+                    <li><span class="k">@T("Products")</span><span class="v">@Model.Lines.Count</span></li>
+                    <li><span class="k">@T("Units")</span><span class="v">@Model.Units</span></li>
+                    <li><span class="k">@T("Payment")</span><span class="v">@(online ? T("Cash on delivery") : "—")</span></li>
+                    <li class="total"><span class="k">@T("Total")</span><span class="v">@AdminUi.Money(Model.Total)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="mg-card no-print">
+            <div class="mg-card-body">
+                <a asp-action="Delete" asp-route-id="@o.SalesInvoiceId" class="mg-clear" style="color: var(--danger)"><i class="bi bi-trash3"></i> @T("Delete this order")</a>
+            </div>
+        </div>
+    </aside>
+</div>

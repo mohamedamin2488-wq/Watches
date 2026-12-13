@@ -1,0 +1,67 @@
+@model Watches.Areas.Admin.ViewModels.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = T("Sign in");
+    var signedIn = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+}
+
+<div class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="logo"><img src="~/Admin/assets/images/icon-logo.png" alt="" style="width:36px;height:36px"></div>
+            <div>
+                <strong>@T("Your Watches")</strong>
+                <span>@T("Admin Dashboard")</span>
+            </div>
+        </div>
+
+        <div class="form-header">
+            <h2>@T("Welcome back")</h2>
+            <p>@T("Sign in to your admin account")</p>
+        </div>
+
+        @if (signedIn)
+        {
+            <div class="auth-note success">
+                <i class="bi bi-check-circle"></i>
+                <div>@T("You're already signed in as") <strong>@User.Identity!.Name</strong>. <a asp-controller="Home" asp-action="Index" class="form-link">@T("Go to the dashboard")</a></div>
+            </div>
+        }
+
+        @if (TempData["AuthMessage"] is string note)
+        {
+            <div class="auth-note success"><i class="bi bi-check-circle"></i><div>@note</div></div>
+        }
+
+        <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post" class="auth-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="auth-errors"></div>
+
+            <div class="form-group">
+                <label asp-for="UserName">@T("Username")</label>
+                <input asp-for="UserName" class="form-input" placeholder="@T("Enter your username")" autocomplete="username" autofocus />
+                <span asp-validation-for="UserName" class="error-message"></span>
+            </div>
+
+            <div class="form-group">
+                <div class="d-flex justify-content-between align-items-baseline">
+                    <label asp-for="Password">@T("Password")</label>
+                    <a asp-action="ForgotPassword" class="form-link small">@T("Forgot password?")</a>
+                </div>
+                <input asp-for="Password" class="form-input" placeholder="@T("Enter your password")" autocomplete="current-password" style="padding-inline-end:48px" />
+                <button type="button" class="password-toggle" data-toggle-password="Password" aria-label="@T("Show password")"><i class="bi bi-eye"></i></button>
+                <span asp-validation-for="Password" class="error-message"></span>
+            </div>
+
+            <div class="form-check">
+                <input asp-for="RememberMe" class="form-check-input" />
+                <label asp-for="RememberMe" class="form-check-label">@T("Remember me")</label>
+            </div>
+
+            <button type="submit" class="btn-primary">@T("Sign in") <i class="bi bi-arrow-right"></i></button>
+        </form>
+
+        <div class="auth-footer" style="margin-top:32px">
+            <a asp-area="" asp-controller="Home" asp-action="Index"><i class="bi bi-shop"></i> @T("Back to the store")</a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,84 @@
+@model List<CategoryRow>
+@{
+    ViewData["Title"] = T("Categories");
+    var products = Model.Sum(c => c.Products);
+    var empty = Model.Count(c => c.Products == 0);
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Categories")</h1>
+        <p>@T("Groups of products. Customers use them to filter the shop.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add category")</a>
+    </div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="mg-card">
+        <div class="mg-empty">
+            <div class="ic"><i class="bi bi-tags"></i></div>
+            <h3>@T("No categories yet")</h3>
+            <p>@T("Create a category such as “Men”, “Women” or “Smart watches”, then add products to it.")</p>
+            <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add category")</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="mg-stats">
+        <div class="mg-stat">
+            <div class="ic"><i class="bi bi-tags"></i></div>
+            <div><div class="v">@Model.Count</div><div class="k">@T("Categories")</div></div>
+        </div>
+        <a class="mg-stat" asp-controller="Items" asp-action="Index">
+            <div class="ic info"><i class="bi bi-watch"></i></div>
+            <div><div class="v">@AdminUi.Num(products)</div><div class="k">@T("Products in them")</div></div>
+        </a>
+        <div class="mg-stat">
+            <div class="ic @(empty > 0 ? "warning" : "success")"><i class="bi @(empty > 0 ? "bi-inbox" : "bi-check2-circle")"></i></div>
+            <div><div class="v">@empty</div><div class="k">@T("Empty categories")</div></div>
+        </div>
+    </div>
+
+    <div class="mg-cats">
+        @foreach (var c in Model)
+        {
+            <article class="mg-cat">
+                <a class="cover" asp-controller="Items" asp-action="Index" asp-route-category="@c.Id" aria-label="@T("Products in {0}", c.Name)">
+                    @if (!string.IsNullOrEmpty(c.Image))
+                    {
+                        <img src="@c.Image" alt="" loading="lazy" />
+                    }
+                    else
+                    {
+                        <i class="bi bi-tag"></i>
+                    }
+                </a>
+                <div class="body">
+                    <h3>@c.Name</h3>
+                    <p>
+                        @if (c.Products == 0)
+                        {
+                            <span class="pill pill-warning">@T("No products")</span>
+                        }
+                        else
+                        {
+                            <text>@N(c.Products, "product", "products") · @N(c.Units, "unit", "units") @T("in stock")</text>
+                        }
+                    </p>
+                </div>
+                <div class="foot">
+                    <a class="mg-link" asp-controller="Items" asp-action="Index" asp-route-category="@c.Id" style="font-size: 13px">@T("View products") <i class="bi bi-arrow-right"></i></a>
+                    <div class="mg-actions">
+                        <a class="mg-icon-btn" asp-controller="Items" asp-action="Create" asp-route-category="@c.Id" title="@T("Add a product here")" aria-label="@T("Add a product to {0}", c.Name)"><i class="bi bi-plus-lg"></i></a>
+                        <a class="mg-icon-btn" asp-action="Edit" asp-route-id="@c.Id" title="@T("Rename")" aria-label="@T("Edit {0}", c.Name)"><i class="bi bi-pencil"></i></a>
+                        <a class="mg-icon-btn danger" asp-action="Delete" asp-route-id="@c.Id" title="@T("Delete")" aria-label="@T("Delete {0}", c.Name)"><i class="bi bi-trash3"></i></a>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+}

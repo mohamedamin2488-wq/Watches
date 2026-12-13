@@ -1,0 +1,99 @@
+@model EditUserViewModel
+@{
+    ViewData["Title"] = T("Edit {0}", Model.UserName);
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Users")</a><i class="bi bi-chevron-right"></i><span>@Model.UserName</span>
+        </div>
+        <h1>@T("Edit user")</h1>
+        <p>@T("Change the username or email, or set a new password.")</p>
+    </div>
+</div>
+
+<div class="mg-layout">
+    <form asp-action="Edit" method="post" class="mg-form mg-card" novalidate autocomplete="off">
+        <input type="hidden" asp-for="Id" />
+        <div class="mg-card-head"><h2><i class="bi bi-person-gear"></i> @T("Account")</h2></div>
+        <div class="mg-card-body">
+            <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="UserName" class="form-label">@T("Username") <span class="req">*</span></label>
+                    <input asp-for="UserName" class="form-control" maxlength="50" autocomplete="off" />
+                    <span asp-validation-for="UserName" class="field-error"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="name@example.com" autocomplete="off" />
+                    <span asp-validation-for="Email" class="field-error"></span>
+                </div>
+            </div>
+
+            <h3 style="font-size: 15px; font-weight: 700; margin: 26px 0 4px"><i class="bi bi-key" style="color: var(--accent)"></i> @T("New password")</h3>
+            <p class="mg-help" style="margin: 0 0 12px">@T("Leave both boxes empty to keep the current password.")</p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label"></label>
+                    <div style="position: relative">
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" style="padding-inline-end: 44px" />
+                        <button type="button" class="mg-icon-btn" data-reveal="#Password" aria-label="@T("Show password")" style="position: absolute; inset-inline-end: 4px; top: 4px; border: none; background: none"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <span asp-validation-for="Password" class="field-error"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                </div>
+            </div>
+        </div>
+        <div class="mg-form-actions">
+            <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @T("Save changes")</button>
+            <span class="spacer"></span>
+            <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+        </div>
+    </form>
+
+    <aside class="mg-side">
+        <div class="mg-card">
+            <div class="mg-card-body" style="text-align: center">
+                <div class="mg-avatar lg" style="margin: 0 auto 10px">@AdminUi.Initial(Model.UserName)</div>
+                <h3 style="font-size: 17px; font-weight: 700; margin: 0">@Model.UserName</h3>
+                <div style="margin-top: 8px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap">
+                    @if (Model.IsMe)
+                    {
+                        <span class="pill pill-accent">@T("You")</span>
+                    }
+                    @foreach (var r in Model.Roles)
+                    {
+                        <span class="pill pill-info">@r</span>
+                    }
+                    @if (Model.Roles.Count == 0)
+                    {
+                        <span class="pill pill-muted">@T("No role")</span>
+                    }
+                </div>
+            </div>
+            <div class="mg-card-body" style="border-top: 1px solid var(--border)">
+                @if (Model.IsMe)
+                {
+                    <div class="mg-note"><i class="bi bi-info-circle"></i><div>@T("This is your own account. You can also change it in") <a class="mg-link" asp-controller="Settings" asp-action="Index">@T("Settings")</a></div></div>
+                }
+                else if (!Model.IsAdmin)
+                {
+                    <div class="mg-note warn" style="margin-bottom: 14px"><i class="bi bi-info-circle"></i><div>@T("This account doesn't have the Admin role, so it can't sign in to the dashboard.")</div></div>
+                }
+                @if (!Model.IsMe)
+                {
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                          data-confirm="@T("The account “{0}” will be deleted for good. This can't be undone.", Model.UserName)" data-confirm-title="@T("Delete this user?")">
+                        <button type="submit" class="mg-clear" style="color: var(--danger); background: none; border: none; padding: 0"><i class="bi bi-trash3"></i> @T("Delete this user")</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </aside>
+</div>

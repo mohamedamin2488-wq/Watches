@@ -1,0 +1,142 @@
+@model List<UserRow>
+@{
+    ViewData["Title"] = T("Users");
+    var q = ViewBag.Q as string;
+    var total = (int)(ViewBag.Total ?? 0);
+    var admins = Model.Count(u => u.IsAdmin);
+    var locked = Model.Count(u => u.Locked);
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Users")</h1>
+        <p>@T("Accounts that can sign in to this dashboard.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-action="Create" class="btn-primary"><i class="bi bi-person-plus"></i> @T("Add user")</a>
+    </div>
+</div>
+
+<div class="mg-stats">
+    <div class="mg-stat">
+        <div class="ic"><i class="bi bi-person-badge"></i></div>
+        <div><div class="v">@total</div><div class="k">@T("Accounts")</div></div>
+    </div>
+    <div class="mg-stat">
+        <div class="ic success"><i class="bi bi-shield-check"></i></div>
+        <div><div class="v">@admins</div><div class="k">@T("Can use the dashboard")</div></div>
+    </div>
+    <div class="mg-stat">
+        <div class="ic @(locked > 0 ? "danger" : "info")"><i class="bi bi-lock"></i></div>
+        <div><div class="v">@locked</div><div class="k">@T("Blocked")</div></div>
+    </div>
+</div>
+
+<div class="mg-card">
+    <form method="get" class="mg-toolbar" role="search">
+        <div class="mg-search grow">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="@q" placeholder="@T("Search by username or email")" aria-label="@T("Search users")" />
+        </div>
+        <button type="submit" class="btn-secondary mg-btn-sm"><i class="bi bi-search"></i> @T("Search")</button>
+        @if (!string.IsNullOrWhiteSpace(q))
+        {
+            <a asp-action="Index" class="mg-clear"><i class="bi bi-x-circle"></i> @T("Clear")</a>
+        }
+    </form>
+
+    @if (Model.Count == 0)
+    {
+        <div class="mg-empty">
+            <div class="ic"><i class="bi bi-search"></i></div>
+            <h3>@T("No users match")</h3>
+            <p>@T("Try another username or email.")</p>
+            <a asp-action="Index" class="btn-secondary">@T("Clear search")</a>
+        </div>
+    }
+    else
+    {
+        <div class="mg-table-wrap">
+            <table class="mg-table stack">
+                <thead>
+                    <tr>
+                        <th>@T("User")</th>
+                        <th>@T("Role")</th>
+                        <th>@T("Status")</th>
+                        <th class="end"><span class="visually-hidden">@T("Actions")</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="mg-cell">
+                                    <div class="mg-avatar">@AdminUi.Initial(u.UserName)</div>
+                                    <div>
+                                        <a class="t" asp-action="Edit" asp-route-id="@u.Id">@u.UserName @if (u.IsMe) { <span class="pill pill-accent" style="margin-inline-start: 4px">@T("You")</span> }</a>
+                                        <span class="s">@(string.IsNullOrEmpty(u.Email) ? T("No email") : u.Email)</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="@T("Role")">
+                                @if (u.Roles.Count == 0)
+                                {
+                                    <span class="pill pill-muted" title="@T("This account can't open the dashboard")">@T("No role")</span>
+                                }
+                                @foreach (var r in u.Roles)
+                                {
+                                    <span class="pill @(r == "Admin" ? "pill-info" : "pill-muted")">@r</span>
+                                }
+                            </td>
+                            <td data-label="@T("Status")">
+                                @if (u.Locked)
+                                {
+                                    <span class="pill pill-danger"><i class="bi bi-lock"></i> @T("Blocked")</span>
+                                }
+                                else if (!u.IsAdmin)
+                                {
+                                    <span class="pill pill-warning" title="@T("Only admins can sign in to the dashboard")">@T("No dashboard access")</span>
+                                }
+                                else
+                                {
+                                    <span class="pill pill-success"><i class="bi bi-check2"></i> @T("Active")</span>
+                                }
+                            </td>
+                            <td class="end">
+                                <div class="mg-actions">
+                                    <a class="mg-icon-btn" asp-action="Edit" asp-route-id="@u.Id" title="@T("Edit")" aria-label="@T("Edit {0}", u.UserName)"><i class="bi bi-pencil"></i></a>
+                                    @if (!u.IsMe)
+                                    {
+                                        <form asp-action="Lock" asp-route-id="@u.Id" method="post"
+                                              data-confirm="@(u.Locked ? T("{0} will be able to sign in again.", u.UserName) : T("{0} will be signed out and can't sign in until you unblock them.", u.UserName))"
+                                              data-confirm-title="@(u.Locked ? T("Unblock this user?") : T("Block this user?"))"
+                                              data-confirm-ok="@(u.Locked ? T("Unblock") : T("Block"))" data-confirm-neutral="@(u.Locked ? "1" : "0")">
+                                            @if (u.Locked)
+                                            {
+                                                <input type="hidden" name="unlock" value="true" />
+                                                <button type="submit" class="mg-icon-btn success" title="@T("Unblock")" aria-label="@T("Unblock {0}", u.UserName)"><i class="bi bi-unlock"></i></button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="mg-icon-btn" title="@T("Block")" aria-label="@T("Block {0}", u.UserName)"><i class="bi bi-lock"></i></button>
+                                            }
+                                        </form>
+                                        <form asp-action="Delete" asp-route-id="@u.Id" method="post"
+                                              data-confirm="@T("The account “{0}” will be deleted for good. This can't be undone.", u.UserName)" data-confirm-title="@T("Delete this user?")">
+                                            <button type="submit" class="mg-icon-btn danger" title="@T("Delete")" aria-label="@T("Delete {0}", u.UserName)"><i class="bi bi-trash3"></i></button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="mg-card-foot">
+            <span>@T("{0} of {1}", Model.Count, N(total, "account", "accounts"))</span>
+            <span><i class="bi bi-info-circle"></i> @T("You can't block or delete your own account.")</span>
+        </div>
+    }
+</div>

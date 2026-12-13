@@ -1,0 +1,157 @@
+@model ProductListViewModel
+@{
+    ViewData["Title"] = T("Products");
+    var filtered = !string.IsNullOrWhiteSpace(Model.Q) || Model.Category is > 0 || !string.IsNullOrEmpty(Model.Stock);
+
+    string StockLink(string? stock) => Url.Action("Index", new { q = Model.Q, category = Model.Category, stock, sort = Model.Sort == "newest" ? null : Model.Sort })!;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Products")</h1>
+        <p>@T("Everything for sale in the store: prices, stock and pictures.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-controller="Categories" asp-action="Index" class="btn-secondary"><i class="bi bi-tags"></i> @T("Categories")</a>
+        <a asp-action="Create" asp-route-category="@Model.Category" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add product")</a>
+    </div>
+</div>
+
+<div class="mg-stats">
+    <a class="mg-stat" href="@StockLink(null)">
+        <div class="ic"><i class="bi bi-watch"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.AllCount)</div><div class="k">@T("Products")</div></div>
+    </a>
+    <div class="mg-stat">
+        <div class="ic info"><i class="bi bi-box-seam"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.StockUnits)</div><div class="k">@T("Units in stock") · <span class="ltr">@AdminUi.Money(Model.StockValue)</span></div></div>
+    </div>
+    <a class="mg-stat" href="@StockLink("low")">
+        <div class="ic warning"><i class="bi bi-exclamation-triangle"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.LowCount)</div><div class="k">@T("Low stock ({0} or fewer)", AdminUi.LowStock)</div></div>
+    </a>
+    <a class="mg-stat" href="@StockLink("out")">
+        <div class="ic danger"><i class="bi bi-x-octagon"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.OutCount)</div><div class="k">@T("Out of stock")</div></div>
+    </a>
+</div>
+
+<div class="mg-card">
+    <nav class="mg-tabs" aria-label="@T("Stock")">
+        <a class="mg-tab @(string.IsNullOrEmpty(Model.Stock) ? "active" : "")" href="@StockLink(null)">@T("All") <span class="count">@Model.AllCount</span></a>
+        <a class="mg-tab @(Model.Stock == "in" ? "active" : "")" href="@StockLink("in")">@T("In stock") <span class="count">@(Model.AllCount - Model.LowCount - Model.OutCount)</span></a>
+        <a class="mg-tab @(Model.Stock == "low" ? "active" : "")" href="@StockLink("low")">@T("Low stock") <span class="count">@Model.LowCount</span></a>
+        <a class="mg-tab @(Model.Stock == "out" ? "active" : "")" href="@StockLink("out")">@T("Out of stock") <span class="count">@Model.OutCount</span></a>
+    </nav>
+    @if (Model.Stock == "alert" || Model.Stock == "noimg")
+    {
+        <div class="mg-note" style="margin: 12px 16px 0">
+            <i class="bi bi-funnel"></i>
+            <div>@(Model.Stock == "alert" ? T("Showing products that are low or out of stock.") : T("Showing products without pictures.")) <a class="mg-link" href="@StockLink(null)">@T("Show all")</a></div>
+        </div>
+    }
+
+    <form method="get" class="mg-toolbar" role="search">
+        <input type="hidden" name="stock" value="@Model.Stock" />
+        <div class="mg-search grow">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="@Model.Q" placeholder="@T("Search by name, category or #id")" aria-label="@T("Search products")" />
+        </div>
+        <select name="category" data-autosubmit aria-label="@T("Category")">
+            <option value="">@T("All categories")</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.CategoryId" selected="@(Model.Category == c.CategoryId)">@c.CategoryName</option>
+            }
+        </select>
+        <select name="sort" data-autosubmit aria-label="@T("Sort")">
+            <option value="newest" selected="@(Model.Sort == "newest")">@T("Newest first")</option>
+            <option value="name" selected="@(Model.Sort == "name")">@T("Name A–Z")</option>
+            <option value="price-asc" selected="@(Model.Sort == "price-asc")">@T("Price: low to high")</option>
+            <option value="price-desc" selected="@(Model.Sort == "price-desc")">@T("Price: high to low")</option>
+            <option value="stock-asc" selected="@(Model.Sort == "stock-asc")">@T("Stock: lowest first")</option>
+            <option value="stock-desc" selected="@(Model.Sort == "stock-desc")">@T("Stock: highest first")</option>
+        </select>
+        <button type="submit" class="btn-secondary mg-btn-sm"><i class="bi bi-funnel"></i> @T("Apply")</button>
+        @if (filtered)
+        {
+            <a asp-action="Index" class="mg-clear"><i class="bi bi-x-circle"></i> @T("Clear")</a>
+        }
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="mg-empty">
+            @if (filtered)
+            {
+                <div class="ic"><i class="bi bi-search"></i></div>
+                <h3>@T("No products match")</h3>
+                <p>@T("Try another search, or clear the filters to see every product.")</p>
+                <a asp-action="Index" class="btn-secondary">@T("Clear filters")</a>
+            }
+            else
+            {
+                <div class="ic"><i class="bi bi-watch"></i></div>
+                <h3>@T("No products yet")</h3>
+                <p>@T("Add your first watch. It will appear in the store as soon as it has stock.")</p>
+                <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add product")</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="mg-table-wrap">
+            <table class="mg-table stack">
+                <thead>
+                    <tr>
+                        <th>@T("Product")</th>
+                        <th>@T("Category")</th>
+                        <th class="num">@T("Price")</th>
+                        <th>@T("Stock")</th>
+                        <th class="num">@T("Sold")</th>
+                        <th class="end"><span class="visually-hidden">@T("Actions")</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Rows)
+                    {
+                        var stock = AdminUi.StockPill(p.Qty);
+                        <tr data-href="@Url.Action("Edit", new { id = p.Id })">
+                            <td>
+                                <div class="mg-cell">
+                                    <div class="mg-thumb">
+                                        @if (!string.IsNullOrEmpty(p.Image))
+                                        {
+                                            <img src="@p.Image" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-image"></i>
+                                        }
+                                    </div>
+                                    <div>
+                                        <a class="t ellipsis" asp-action="Edit" asp-route-id="@p.Id">@p.Name</a>
+                                        <span class="s">#@p.Id · @(p.ImageCount == 0 ? T("no images") : N(p.ImageCount, "image", "images"))</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="@T("Category")"><span class="pill pill-muted">@p.Category</span></td>
+                            <td class="num" data-label="@T("Price")"><strong>@AdminUi.Money(p.Price)</strong></td>
+                            <td data-label="@T("Stock")"><span class="pill @stock.Css">@stock.Label</span></td>
+                            <td class="num" data-label="@T("Sold")">@AdminUi.Num(p.Sold)</td>
+                            <td class="end">
+                                <div class="mg-actions">
+                                    <a class="mg-icon-btn" asp-area="" asp-controller="Shop" asp-action="Details" asp-route-id="@p.Id" target="_blank" title="@T("View in store")" aria-label="@T("View {0} in store", p.Name)"><i class="bi bi-box-arrow-up-right"></i></a>
+                                    <a class="mg-icon-btn" asp-action="Edit" asp-route-id="@p.Id" title="@T("Edit")" aria-label="@T("Edit {0}", p.Name)"><i class="bi bi-pencil"></i></a>
+                                    <a class="mg-icon-btn danger" asp-action="Delete" asp-route-id="@p.Id" title="@T("Delete")" aria-label="@T("Delete {0}", p.Name)"><i class="bi bi-trash3"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+</div>

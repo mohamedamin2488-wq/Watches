@@ -1,0 +1,60 @@
+@model List<Slider>
+@{
+    ViewData["Title"] = T("Home slider");
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Home page slider")</h1>
+        <p>@T("The large rotating banner at the top of the store's home page, shown in this order.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-area="" asp-controller="Home" asp-action="Index" target="_blank" class="btn-secondary"><i class="bi bi-box-arrow-up-right"></i> @T("See it live")</a>
+        <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add slide")</a>
+    </div>
+</div>
+
+<div class="mg-card">
+    <div class="mg-card-head">
+        <div>
+            <h2><i class="bi bi-collection-play"></i> @T("Slides")</h2>
+            <p class="sub">@T("Wide pictures (about 1920 × 800) look best.")</p>
+        </div>
+        <span class="pill pill-muted">@N(Model.Count, "slide", "slides")</span>
+    </div>
+    <div class="mg-card-body">
+        @if (Model.Count == 0)
+        {
+            <div class="mg-empty">
+                <div class="ic"><i class="bi bi-collection-play"></i></div>
+                <h3>@T("No slides yet")</h3>
+                <p>@T("Without slides the home page shows its default banner. Add a slide to feature a new collection or an offer.")</p>
+                <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("Add slide")</a>
+            </div>
+        }
+        else
+        {
+            <div class="mg-gallery wide">
+                @for (var i = 0; i < Model.Count; i++)
+                {
+                    var s = Model[i];
+                    <figure class="mg-tile">
+                        <img class="img" src="~/Images/Sliders/@s.SliderImage" alt="@T("Slide {0}", i + 1)" loading="lazy" />
+                        <span class="badge-cover">@(i + 1)</span>
+                        <div class="tools">
+                            <a class="mg-icon-btn" asp-action="Edit" asp-route-id="@s.SliderId" title="@T("Edit")" aria-label="@T("Edit slide {0}", i + 1)"><i class="bi bi-pencil"></i></a>
+                            <form asp-action="Delete" asp-route-id="@s.SliderId" method="post"
+                                  data-confirm="@T("Slide {0} will be removed from the home page and its picture deleted.", i + 1)" data-confirm-title="@T("Delete this slide?")">
+                                <button type="submit" class="mg-icon-btn danger" title="@T("Delete")" aria-label="@T("Delete slide {0}", i + 1)"><i class="bi bi-trash3"></i></button>
+                            </form>
+                        </div>
+                        <figcaption>
+                            <span class="t">@(string.IsNullOrWhiteSpace(s.Description) ? T("No headline") : s.Description)</span>
+                            <span class="s">@T("Slide {0} of {1}", i + 1, Model.Count)</span>
+                        </figcaption>
+                    </figure>
+                }
+            </div>
+        }
+    </div>
+</div>

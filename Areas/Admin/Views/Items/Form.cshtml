@@ -1,0 +1,181 @@
+@model ProductFormViewModel
+@{
+    var isNew = Model.IsNew;
+    ViewData["Title"] = isNew ? T("Add product") : Model.Item.ItemName;
+    var action = isNew ? "Create" : "Edit";
+    var stock = AdminUi.StockPill(Model.Item.Qty);
+    var noCategories = Model.Categories == null || !Model.Categories.Any();
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Products")</a><i class="bi bi-chevron-right"></i><span>@(isNew ? T("New") : "#" + Model.Item.ItemId)</span>
+        </div>
+        <h1>@(isNew ? T("Add product") : Model.Item.ItemName)</h1>
+        <p>@(isNew ? T("Fill in the details. The product shows in the store once it has stock.") : T("Change the details, stock or pictures of this product."))</p>
+    </div>
+    @if (!isNew)
+    {
+        <div class="page-actions">
+            <a asp-area="" asp-controller="Shop" asp-action="Details" asp-route-id="@Model.Item.ItemId" target="_blank" class="btn-secondary"><i class="bi bi-box-arrow-up-right"></i> @T("View in store")</a>
+            <a asp-action="Create" asp-route-category="@Model.Item.CategoryId" class="btn-secondary"><i class="bi bi-plus-lg"></i> @T("Add another")</a>
+        </div>
+    }
+</div>
+
+@if (noCategories)
+{
+    <div class="mg-note warn" style="margin-bottom: var(--gap)">
+        <i class="bi bi-exclamation-triangle"></i>
+        <div>@T("Every product needs a category, and there are none yet.") <a class="mg-link" asp-controller="Categories" asp-action="Create">@T("Create a category first")</a></div>
+    </div>
+}
+
+<form asp-action="@action" asp-route-id="@(isNew ? null : Model.Item.ItemId)" method="post" enctype="multipart/form-data" class="mg-form" id="productForm" novalidate>
+    <input type="hidden" asp-for="Item.ItemId" />
+    <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+
+    <div class="mg-layout">
+        <div>
+            <div class="mg-card">
+                <div class="mg-card-head"><h2><i class="bi bi-info-circle"></i> @T("Details")</h2></div>
+                <div class="mg-card-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="Item.ItemName" class="form-label">@T("Product name") <span class="req">*</span></label>
+                            <input asp-for="Item.ItemName" class="form-control" maxlength="120" placeholder="@T("e.g. Classic Leather Chronograph")" autofocus="@isNew" />
+                            <span asp-validation-for="Item.ItemName" class="field-error"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Item.CategoryId" class="form-label">@T("Category") <span class="req">*</span></label>
+                            <select asp-for="Item.CategoryId" asp-items="Model.Categories" class="form-select">
+                                <option value="0">@T("Choose a category…")</option>
+                            </select>
+                            <span asp-validation-for="Item.CategoryId" class="field-error"></span>
+                            <div class="mg-help">@T("Missing one?") <a class="mg-link" asp-controller="Categories" asp-action="Create">@T("Add a category")</a></div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="Item.SalesPrice" class="form-label">@T("Price") <span class="req">*</span></label>
+                            <div class="mg-prefix">
+                                <span>$</span>
+                                <input asp-for="Item.SalesPrice" type="number" step="0.01" min="0.01" class="form-control" value="@(Model.Item.SalesPrice > 0 ? Model.Item.SalesPrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "")" placeholder="0.00" />
+                            </div>
+                            <span asp-validation-for="Item.SalesPrice" class="field-error"></span>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label asp-for="Item.Qty" class="form-label">@T("In stock") <span class="req">*</span></label>
+                            <input asp-for="Item.Qty" type="number" step="1" min="0" class="form-control" />
+                            <span asp-validation-for="Item.Qty" class="field-error"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mg-card">
+                <div class="mg-card-head">
+                    <div>
+                        <h2><i class="bi bi-images"></i> @T("Pictures")</h2>
+                        <p class="sub">@T("The first picture is the cover shown in the store.")</p>
+                    </div>
+                    @if (Model.Images.Count > 0)
+                    {
+                        <span class="pill pill-muted">@N(Model.Images.Count, "image", "images")</span>
+                    }
+                </div>
+                <div class="mg-card-body">
+                    @if (Model.Images.Count > 0)
+                    {
+                        <div class="mg-gallery" style="margin-bottom: 16px">
+                            @for (var i = 0; i < Model.Images.Count; i++)
+                            {
+                                var img = Model.Images[i];
+                                <figure class="mg-tile">
+                                    <img class="img" src="@img.ImageName" alt="@T("Picture {0} of {1}", i + 1, Model.Item.ItemName)" loading="lazy" />
+                                    @if (i == 0)
+                                    {
+                                        <span class="badge-cover">@T("Cover")</span>
+                                    }
+                                    <div class="tools">
+                                        @if (i > 0)
+                                        {
+                                            <button type="submit" form="cover-@img.ImageId" class="mg-icon-btn" title="@T("Make cover")" aria-label="@T("Make this the cover")"><i class="bi bi-star"></i></button>
+                                        }
+                                        <button type="submit" form="del-@img.ImageId" class="mg-icon-btn danger" title="@T("Remove")" aria-label="@T("Remove this picture")"><i class="bi bi-trash3"></i></button>
+                                    </div>
+                                </figure>
+                            }
+                        </div>
+                    }
+
+                    <label class="mg-drop @(ViewData.ModelState["newImages"]?.Errors.Count > 0 ? "has-error" : "")">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                        <strong data-drop-label>@(Model.Images.Count == 0 ? T("Add pictures") : T("Add more pictures"))</strong>
+                        <small>@T("Drop images here or click to choose · JPG, PNG, WEBP or GIF · up to 5 MB each")</small>
+                        <input type="file" name="newImages" accept="@ImageStorage.Accept" multiple data-preview="#newPreviews" />
+                    </label>
+                    @foreach (var err in ViewData.ModelState["newImages"]?.Errors ?? new Microsoft.AspNetCore.Mvc.ModelBinding.ModelErrorCollection())
+                    {
+                        <span class="field-error">@err.ErrorMessage</span>
+                    }
+                    <div class="mg-previews" id="newPreviews"></div>
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div class="mg-help"><i class="bi bi-info-circle"></i> @T("Pictures you chose before are not kept after an error. Please choose them again.")</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <aside class="mg-side">
+            <div class="mg-card">
+                <div class="mg-card-head"><h2><i class="bi bi-clipboard-data"></i> @T("Summary")</h2></div>
+                <div class="mg-card-body">
+                    <ul class="mg-kv">
+                        @if (!isNew)
+                        {
+                            <li><span class="k">@T("Product ID")</span><span class="v">#@Model.Item.ItemId</span></li>
+                            <li><span class="k">@T("Stock status")</span><span class="v"><span class="pill @stock.Css">@stock.Label</span></span></li>
+                            <li><span class="k">@T("Units sold")</span><span class="v">@AdminUi.Num(Model.Sold)</span></li>
+                            <li><span class="k">@T("Stock value")</span><span class="v">@AdminUi.Money(Model.Item.SalesPrice * Math.Max(0, Model.Item.Qty))</span></li>
+                        }
+                        else
+                        {
+                            <li><span class="k">@T("Status")</span><span class="v"><span class="pill pill-accent">@T("New product")</span></span></li>
+                        }
+                    </ul>
+                    @if (!isNew && Model.Item.Qty <= 0)
+                    {
+                        <div class="mg-note warn" style="margin-top: 12px"><i class="bi bi-eye-slash"></i><div>@T("Out of stock: customers can see it but can't buy it.")</div></div>
+                    }
+                </div>
+                <div class="mg-form-actions">
+                    <button type="submit" class="btn-primary" disabled="@noCategories"><i class="bi bi-check2"></i> @(isNew ? T("Save product") : T("Save changes"))</button>
+                    @if (isNew)
+                    {
+                        <button type="submit" name="after" value="new" class="btn-secondary" disabled="@noCategories">@T("Save & add another")</button>
+                    }
+                    <span class="spacer"></span>
+                    <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+                </div>
+            </div>
+
+            @if (!isNew)
+            {
+                <div class="mg-card">
+                    <div class="mg-card-body">
+                        <a asp-action="Delete" asp-route-id="@Model.Item.ItemId" class="mg-clear" style="color: var(--danger)"><i class="bi bi-trash3"></i> @T("Delete this product")</a>
+                    </div>
+                </div>
+            }
+        </aside>
+    </div>
+</form>
+
+@* Picture forms live outside the main form (forms can't be nested); the buttons above point to them. *@
+@foreach (var img in Model.Images)
+{
+    <form id="cover-@img.ImageId" asp-action="MakeCover" asp-route-id="@img.ImageId" method="post" class="d-none"></form>
+    <form id="del-@img.ImageId" asp-action="DeleteImage" asp-route-id="@img.ImageId" method="post" class="d-none"
+          data-confirm="@T("The picture will be removed from this product and deleted from the server.")" data-confirm-title="@T("Remove this picture?")" data-confirm-ok="@T("Remove")"></form>
+}

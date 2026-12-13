@@ -1,0 +1,59 @@
+@model CustomerFormViewModel
+@{
+    var c = Model.Customer;
+    ViewData["Title"] = T("Delete {0}", c.CustomerName);
+    var blocked = Model.Orders.Count > 0;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Customers")</a><i class="bi bi-chevron-right"></i>
+            <a asp-action="Edit" asp-route-id="@c.CustomerId">#@c.CustomerId</a><i class="bi bi-chevron-right"></i><span>@T("Delete")</span>
+        </div>
+        <h1>@T("Delete customer")</h1>
+    </div>
+</div>
+
+<div class="mg-card mg-danger">
+    <div class="mg-card-head"><h2><i class="bi bi-exclamation-triangle"></i> @(blocked ? T("This customer has orders") : T("Delete this customer?"))</h2></div>
+    <div class="mg-card-body">
+        <div class="mg-danger-target">
+            <div class="mg-avatar lg">@AdminUi.Initial(c.CustomerName)</div>
+            <div>
+                <div class="t">@c.CustomerName</div>
+                <div class="s"><span class="ltr">@c.CustomerEmail</span> · <span class="ltr">@c.CustomerPhone</span></div>
+                <div class="s">@c.CustomerAddress</div>
+            </div>
+        </div>
+
+        @if (blocked)
+        {
+            <div class="mg-note warn">
+                <i class="bi bi-info-circle"></i>
+                <div>@T("{0} has {1} worth {2}. Customers with orders are kept so your sales history stays complete. Delete the orders first if you really need to remove this customer.", c.CustomerName, N(Model.Orders.Count, "order", "orders"), AdminUi.Money(Model.Spent))</div>
+            </div>
+        }
+        else
+        {
+            <div class="mg-note danger">
+                <i class="bi bi-trash3"></i>
+                <div>@T("The customer will be deleted for good. This can't be undone.")</div>
+            </div>
+        }
+    </div>
+    <div class="mg-form-actions">
+        @if (blocked)
+        {
+            <a asp-action="Edit" asp-route-id="@c.CustomerId" class="btn-primary"><i class="bi bi-receipt"></i> @T("See the orders")</a>
+        }
+        else
+        {
+            <form asp-action="Delete" asp-route-id="@c.CustomerId" method="post" class="m-0">
+                <button type="submit" class="mg-btn-danger"><i class="bi bi-trash3"></i> @T("Delete customer")</button>
+            </form>
+        }
+        <span class="spacer"></span>
+        <a asp-action="Edit" asp-route-id="@c.CustomerId" class="mg-clear">@T("Cancel")</a>
+    </div>
+</div>

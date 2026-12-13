@@ -1,0 +1,73 @@
+@model SlideFormViewModel
+@{
+    var isNew = Model.IsNew;
+    ViewData["Title"] = isNew ? T("Add slide") : T("Edit slide");
+    var fileErrors = ViewData.ModelState["ImageFile"]?.Errors;
+    var current = string.IsNullOrEmpty(Model.CurrentImage) ? null : Url.Content("~/Images/Sliders/" + Model.CurrentImage);
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Home slider")</a><i class="bi bi-chevron-right"></i><span>@(isNew ? T("New") : T("Edit"))</span>
+        </div>
+        <h1>@(isNew ? T("Add slide") : T("Edit slide"))</h1>
+        <p>@(isNew ? T("Upload a wide picture and an optional headline.") : T("Change the picture or the headline."))</p>
+    </div>
+</div>
+
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.SliderId)" method="post" enctype="multipart/form-data" class="mg-form" novalidate>
+    <input type="hidden" asp-for="SliderId" />
+    <div class="mg-card">
+        <div class="mg-card-head"><h2><i class="bi bi-image"></i> @T("Slide")</h2></div>
+        <div class="mg-card-body">
+            <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+
+            <figure class="mg-tile" style="margin-bottom: 14px; @(current == null ? "display:none" : "")" id="slidePreviewWrap">
+                <img id="slidePreview" class="img" src="@current" alt="@T("Slide picture")" style="aspect-ratio: 16 / 6" />
+            </figure>
+
+            <span class="mg-label">@(isNew ? T("Picture") : T("Replace the picture (optional)")) @if (isNew) { <span style="color: var(--danger)">*</span> }</span>
+            <label class="mg-drop @(fileErrors?.Count > 0 ? "has-error" : "")">
+                <i class="bi bi-cloud-arrow-up"></i>
+                <strong data-drop-label>@(isNew ? T("Choose a picture") : T("Choose a new picture"))</strong>
+                <small>@T("JPG, PNG, WEBP or GIF · up to 5 MB · about 1920 × 800 looks best")</small>
+                <input type="file" name="ImageFile" accept="@ImageStorage.Accept" data-swap="#slidePreview" id="slideFile" />
+            </label>
+            @if (fileErrors != null)
+            {
+                foreach (var e in fileErrors)
+                {
+                    <span class="field-error">@e.ErrorMessage</span>
+                }
+            }
+
+            <div style="margin-top: 18px">
+                <label asp-for="Description" class="form-label">@T("Headline")</label>
+                <textarea asp-for="Description" class="form-control" rows="2" style="min-height: 70px" data-count="160" placeholder="@T("e.g. New Autumn Collection — up to 30% off")"></textarea>
+                <div class="d-flex justify-content-between">
+                    <span asp-validation-for="Description" class="field-error"></span>
+                    <span class="mg-help" data-count-for="Description"></span>
+                </div>
+                <div class="mg-help">@T("Shown on top of the picture. Leave empty to show the picture only.")</div>
+            </div>
+        </div>
+        <div class="mg-form-actions">
+            <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @(isNew ? T("Add slide") : T("Save changes"))</button>
+            <span class="spacer"></span>
+            <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById("slideFile");
+            var wrap = document.getElementById("slidePreviewWrap");
+            if (input && wrap) input.addEventListener("change", function () {
+                if (input.files && input.files.length) wrap.style.display = "";
+            });
+        })();
+    </script>
+}

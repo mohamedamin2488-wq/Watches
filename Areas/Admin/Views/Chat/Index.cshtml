@@ -1,0 +1,350 @@
+@model Watches.Areas.Admin.ViewModels.ChatViewModel
+@{
+    ViewData["Title"] = T("Team chat");
+    var other = Model.Other;
+    string Initial(string? name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper();
+
+    var initialMessages = System.Text.Json.JsonSerializer.Serialize(Model.Messages.Select(m => new
+    {
+        id = m.ChatMessageId,
+        text = m.Text,
+        at = m.SentAt.ToString("o"),
+        mine = m.SenderId == Model.MyId,
+        read = m.IsRead
+    }));
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Team chat")</h1>
+        <p>@T("Send messages to the other dashboard users. New messages show up automatically.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-controller="Users" asp-action="Create" class="btn-secondary"><i class="bi bi-person-plus"></i> @T("Add user")</a>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="wc-container @(other != null ? "has-open" : "")" id="wcContainer">
+    <!-- Contacts -->
+    <aside class="wc-sidebar">
+        <div class="wc-sidebar-head">
+            <h3>@T("Conversations")</h3>
+            <div class="wc-search">
+                <i class="bi bi-search"></i>
+                <input type="search" id="wcFilter" placeholder="@T("Search users...")" autocomplete="off" />
+            </div>
+        </div>
+
+        <ul class="wc-users" id="wcUsers">
+            @if (!Model.Contacts.Any())
+            {
+                <li class="wc-placeholder" style="background:transparent">
+                    <i class="bi bi-people" style="font-size:36px"></i>
+                    <div>@T("No other users yet.")<br /><a asp-controller="Users" asp-action="Create">@T("Add a user to start chatting.")</a></div>
+                </li>
+            }
+            @foreach (var c in Model.Contacts)
+            {
+                <li>
+                    <a class="wc-user @(other?.Id == c.UserId ? "active" : "")" asp-action="Index" asp-route-id="@c.UserId" data-user-id="@c.UserId">
+                        <div class="wc-avatar">@Initial(c.UserName)</div>
+                        <div class="wc-user-body">
+                            <div class="wc-user-top">
+                                <span class="wc-user-name">@c.UserName</span>
+                                <span class="wc-user-time" data-time="@(c.LastAt?.ToString("o"))"></span>
+                            </div>
+                            <div class="wc-user-bottom">
+                                <span class="wc-user-preview">@(c.LastText == null ? T("No messages yet") : (c.LastFromMe ? T("You:") + " " : "") + c.LastText)</span>
+                                @if (c.Unread > 0)
+                                {
+                                    <span class="wc-unread">@c.Unread</span>
+                                }
+                            </div>
+                        </div>
+                    </a>
+                </li>
+            }
+        </ul>
+    </aside>
+
+    <!-- Conversation -->
+    <section class="wc-main">
+        @if (other == null)
+        {
+            <div class="wc-placeholder">
+                <i class="bi bi-chat-heart"></i>
+                <h4>@T("Your messages")</h4>
+                <p class="mb-0">@T("Pick a user from the list to start a conversation.")</p>
+            </div>
+        }
+        else
+        {
+            <div class="wc-head">
+                <a class="icon-action wc-back" asp-action="Index" title="@T("Back")"><i class="bi bi-arrow-left"></i></a>
+                <div class="wc-avatar">@Initial(other.UserName)</div>
+                <div>
+                    <div class="wc-head-name">@other.UserName</div>
+                    <div class="wc-head-sub">@(string.IsNullOrEmpty(other.Email) ? T("Dashboard user") : other.Email)</div>
+                </div>
+            </div>
+
+            <div class="wc-messages" id="wcMessages" aria-live="polite"></div>
+
+            <div class="wc-error d-none" id="wcError"></div>
+            <form class="wc-input" id="wcForm" autocomplete="off">
+                <textarea id="wcText" rows="1" maxlength="2000" placeholder="@T("Type a message... (Enter to send, Shift+Enter for a new line)")" aria-label="@T("Message")"></textarea>
+                <button type="submit" class="wc-send" id="wcSend" title="@T("Send")" disabled><i class="bi bi-send-fill"></i></button>
+            </form>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const otherId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(other?.Id));
+            const box = document.getElementById("wcMessages");
+            const form = document.getElementById("wcForm");
+            const input = document.getElementById("wcText");
+            const sendBtn = document.getElementById("wcSend");
+            const errorBox = document.getElementById("wcError");
+            const usersList = document.getElementById("wcUsers");
+            const filter = document.getElementById("wcFilter");
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const pollUrl = "@Url.Action("Poll")";
+            const sendUrl = "@Url.Action("Send")";
+
+            const tx = {
+                today: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Today"))), yesterday: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Yesterday"))), read: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Seen"))), sent: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Sent"))),
+                none: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("No messages yet"))), you: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("You:"))), hello: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("No messages yet. Say hello!"))),
+                fail: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Could not send the message.")))
+            };
+            const loc = window.adminLang === "ar" ? "ar-EG-u-nu-latn" : undefined;
+            let lastId = 0;
+            let lastDay = "";
+            let lastReadByOther = 0;
+
+            // ---------- time helpers ----------
+            const fmtTime = (d) => d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+            function fmtDay(d) {
+                const today = new Date(); today.setHours(0, 0, 0, 0);
+                const day = new Date(d); day.setHours(0, 0, 0, 0);
+                const diff = (today - day) / 86400000;
+                if (diff === 0) return tx.today;
+                if (diff === 1) return tx.yesterday;
+                return d.toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" });
+            }
+            function fmtShort(iso) {
+                if (!iso) return "";
+                const d = new Date(iso);
+                const today = new Date();
+                return d.toDateString() === today.toDateString()
+                    ? fmtTime(d)
+                    : d.toLocaleDateString(loc, { day: "numeric", month: "short" });
+            }
+
+            // ---------- messages ----------
+            function addMessage(m) {
+                if (m.id <= lastId) return;
+                lastId = m.id;
+                const d = new Date(m.at);
+                const day = fmtDay(d);
+                if (day !== lastDay) {
+                    lastDay = day;
+                    const sep = document.createElement("div");
+                    sep.className = "wc-day";
+                    sep.textContent = day;
+                    box.appendChild(sep);
+                }
+                const el = document.createElement("div");
+                el.className = "wc-msg " + (m.mine ? "out" : "in");
+                el.dataset.id = m.id;
+                el.appendChild(document.createTextNode(m.text));
+                const time = document.createElement("span");
+                time.className = "wc-msg-time";
+                time.textContent = fmtTime(d);
+                if (m.mine) {
+                    const tick = document.createElement("i");
+                    tick.className = "bi " + (m.read ? "bi-check2-all" : "bi-check2");
+                    tick.title = m.read ? tx.read : tx.sent;
+                    time.appendChild(tick);
+                }
+                el.appendChild(time);
+                box.appendChild(el);
+            }
+
+            function updateTicks() {
+                box?.querySelectorAll(".wc-msg.out").forEach((el) => {
+                    if (Number(el.dataset.id) <= lastReadByOther) {
+                        const i = el.querySelector(".wc-msg-time i");
+                        if (i && i.classList.contains("bi-check2")) {
+                            i.className = "bi bi-check2-all";
+                            i.title = tx.read;
+                        }
+                    }
+                });
+            }
+
+            function nearBottom() {
+                return box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+            }
+            function scrollDown() {
+                box.scrollTop = box.scrollHeight;
+            }
+
+            function showEmptyHint() {
+                if (box && !box.querySelector(".wc-msg") && !box.querySelector(".wc-placeholder")) {
+                    const p = document.createElement("div");
+                    p.className = "wc-placeholder";
+                    p.style.background = "transparent";
+                    p.innerHTML = '<i class="bi bi-emoji-smile" style="font-size:40px"></i><p class="mb-0"></p>';
+                    p.querySelector("p").textContent = tx.hello;
+                    box.appendChild(p);
+                }
+            }
+            function clearEmptyHint() {
+                box?.querySelector(".wc-placeholder")?.remove();
+            }
+
+            // ---------- contacts list ----------
+            function renderContacts(contacts) {
+                if (!usersList || !contacts) return;
+                contacts.forEach((c) => {
+                    const a = usersList.querySelector('[data-user-id="' + CSS.escape(c.userId) + '"]');
+                    if (!a) return;
+                    a.querySelector(".wc-user-time").dataset.time = c.lastAt || "";
+                    a.querySelector(".wc-user-time").textContent = fmtShort(c.lastAt);
+                    a.querySelector(".wc-user-preview").textContent =
+                        c.lastText == null ? tx.none : (c.lastFromMe ? tx.you + " " : "") + c.lastText;
+                    let badge = a.querySelector(".wc-unread");
+                    const unread = c.userId === otherId ? 0 : c.unread;
+                    if (unread > 0) {
+                        if (!badge) {
+                            badge = document.createElement("span");
+                            badge.className = "wc-unread";
+                            a.querySelector(".wc-user-bottom").appendChild(badge);
+                        }
+                        badge.textContent = unread;
+                    } else if (badge) {
+                        badge.remove();
+                    }
+                    usersList.appendChild(a.parentElement); // keep order: most recent first
+                });
+            }
+
+            function updateMenuBadge(total) {
+                let badge = document.getElementById("chatMenuBadge");
+                if (total > 0) {
+                    if (!badge) {
+                        const link = document.getElementById("chatMenuLink");
+                        if (!link) return;
+                        badge = document.createElement("span");
+                        badge.className = "menu-badge";
+                        badge.id = "chatMenuBadge";
+                        link.appendChild(badge);
+                    }
+                    badge.textContent = total;
+                } else if (badge) {
+                    badge.remove();
+                }
+            }
+
+            // format the times rendered by the server
+            usersList?.querySelectorAll(".wc-user-time").forEach((s) => (s.textContent = fmtShort(s.dataset.time)));
+
+            // filter users
+            filter?.addEventListener("input", () => {
+                const t = filter.value.trim().toLowerCase();
+                usersList.querySelectorAll(".wc-user").forEach((a) => {
+                    const name = a.querySelector(".wc-user-name").textContent.toLowerCase();
+                    a.parentElement.classList.toggle("d-none", t && !name.includes(t));
+                });
+            });
+
+            // ---------- polling ----------
+            let polling = false;
+            async function poll() {
+                if (polling || document.hidden) return;
+                polling = true;
+                try {
+                    const url = pollUrl + "?afterId=" + lastId + (otherId ? "&id=" + encodeURIComponent(otherId) : "");
+                    const res = await fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } });
+                    if (res.redirected || !res.ok) return; // logged out etc.
+                    const data = await res.json();
+                    if (box && data.messages.length) {
+                        const stick = nearBottom();
+                        clearEmptyHint();
+                        data.messages.forEach(addMessage);
+                        if (stick) scrollDown();
+                    }
+                    lastReadByOther = data.lastReadByOther || lastReadByOther;
+                    updateTicks();
+                    renderContacts(data.contacts);
+                    updateMenuBadge(data.totalUnread);
+                } catch (e) {
+                    /* network hiccup: try again next time */
+                } finally {
+                    polling = false;
+                }
+            }
+            setInterval(poll, 3000);
+            document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+            // ---------- open conversation ----------
+            if (box) {
+                const initial = @Html.Raw(initialMessages);
+                initial.forEach(addMessage);
+                initial.filter((m) => m.mine && m.read).forEach((m) => (lastReadByOther = Math.max(lastReadByOther, m.id)));
+                showEmptyHint();
+                scrollDown();
+                input.focus();
+
+                const autoGrow = () => {
+                    input.style.height = "auto";
+                    input.style.height = Math.min(input.scrollHeight, 120) + "px";
+                    sendBtn.disabled = input.value.trim() === "";
+                };
+                input.addEventListener("input", autoGrow);
+
+                input.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        form.requestSubmit();
+                    }
+                });
+
+                form.addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const text = input.value.trim();
+                    if (!text) return;
+                    sendBtn.disabled = true;
+                    errorBox.classList.add("d-none");
+
+                    const body = new FormData();
+                    body.append("id", otherId);
+                    body.append("text", text);
+                    body.append("__RequestVerificationToken", token);
+
+                    try {
+                        const res = await fetch(sendUrl, { method: "POST", body });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) throw new Error(data.error || tx.fail);
+                        clearEmptyHint();
+                        addMessage(data);
+                        scrollDown();
+                        input.value = "";
+                        autoGrow();
+                        poll();
+                    } catch (err) {
+                        errorBox.textContent = err.message || tx.fail;
+                        errorBox.classList.remove("d-none");
+                        sendBtn.disabled = false;
+                    }
+                    input.focus();
+                });
+            }
+        })();
+    </script>
+}

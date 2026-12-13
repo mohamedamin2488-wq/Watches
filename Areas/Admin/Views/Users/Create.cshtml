@@ -1,0 +1,66 @@
+@model CreateUserViewModel
+@{
+    ViewData["Title"] = T("Add user");
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Users")</a><i class="bi bi-chevron-right"></i><span>@T("New")</span>
+        </div>
+        <h1>@T("Add user")</h1>
+        <p>@T("Create an account for someone who helps run the store.")</p>
+    </div>
+</div>
+
+<div class="mg-layout">
+    <form asp-action="Create" method="post" class="mg-form mg-card" novalidate autocomplete="off">
+        <div class="mg-card-head"><h2><i class="bi bi-person-plus"></i> @T("Account")</h2></div>
+        <div class="mg-card-body">
+            <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="UserName" class="form-label">@T("Username") <span class="req">*</span></label>
+                    <input asp-for="UserName" class="form-control" maxlength="50" autocomplete="off" autofocus />
+                    <span asp-validation-for="UserName" class="field-error"></span>
+                    <div class="mg-help">@T("Used to sign in. Letters, numbers and . _ @ + - only.")</div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" type="email" class="form-control" placeholder="name@example.com" autocomplete="off" />
+                    <span asp-validation-for="Email" class="field-error"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label">@T("Password") <span class="req">*</span></label>
+                    <div style="position: relative">
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" style="padding-inline-end: 44px" />
+                        <button type="button" class="mg-icon-btn" data-reveal="#Password" aria-label="@T("Show password")" style="position: absolute; inset-inline-end: 4px; top: 4px; border: none; background: none"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <span asp-validation-for="Password" class="field-error"></span>
+                    <div class="mg-help">@T("At least 6 characters, with an uppercase letter, a number and a symbol.")</div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ConfirmPassword" class="form-label">@T("Confirm password") <span class="req">*</span></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                </div>
+            </div>
+        </div>
+        <div class="mg-form-actions">
+            <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @T("Create account")</button>
+            <span class="spacer"></span>
+            <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+        </div>
+    </form>
+
+    <aside class="mg-side">
+        <div class="mg-card">
+            <div class="mg-card-body">
+                <div class="mg-note warn">
+                    <i class="bi bi-shield-exclamation"></i>
+                    <div>@T("New users get the Admin role: they can see and change everything in the dashboard. Only create accounts for people you trust.")</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+</div>

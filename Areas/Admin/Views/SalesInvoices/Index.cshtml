@@ -1,0 +1,171 @@
+@model OrderListViewModel
+@{
+    ViewData["Title"] = T("Orders");
+    var from = AdminUi.InputDate(Model.From);
+    var to = AdminUi.InputDate(Model.To);
+    var filtered = !string.IsNullOrWhiteSpace(Model.Q) || !string.IsNullOrEmpty(Model.Status) || Model.From != null || Model.To != null;
+
+    string StatusLink(string? status) => Url.Action("Index", new
+    {
+        q = string.IsNullOrWhiteSpace(Model.Q) ? null : Model.Q,
+        status,
+        from = string.IsNullOrEmpty(from) ? null : from,
+        to = string.IsNullOrEmpty(to) ? null : to
+    })!;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Orders")</h1>
+        <p>@T("Online orders from the store and orders you add yourself.")</p>
+    </div>
+    <div class="page-actions">
+        <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("New order")</a>
+    </div>
+</div>
+
+<div class="mg-stats">
+    <div class="mg-stat">
+        <div class="ic success"><i class="bi bi-currency-dollar"></i></div>
+        <div><div class="v ltr">@AdminUi.Money(Model.Revenue)</div><div class="k">@T("Total revenue")</div></div>
+    </div>
+    <a class="mg-stat" href="@StatusLink("pending")">
+        <div class="ic warning"><i class="bi bi-hourglass-split"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.PendingCount)</div><div class="k">@T("Waiting for delivery")</div></div>
+    </a>
+    <a class="mg-stat" href="@StatusLink("scheduled")">
+        <div class="ic info"><i class="bi bi-calendar-event"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.ScheduledCount)</div><div class="k">@T("Delivery scheduled")</div></div>
+    </a>
+    <a class="mg-stat" href="@StatusLink("delivered")">
+        <div class="ic"><i class="bi bi-check2-circle"></i></div>
+        <div><div class="v">@AdminUi.Num(Model.DeliveredCount)</div><div class="k">@T("Delivered")</div></div>
+    </a>
+</div>
+
+<div class="mg-card">
+    <nav class="mg-tabs" aria-label="@T("Order status")">
+        <a class="mg-tab @(string.IsNullOrEmpty(Model.Status) ? "active" : "")" href="@StatusLink(null)">@T("All") <span class="count">@Model.AllCount</span></a>
+        <a class="mg-tab @(Model.Status == "pending" ? "active" : "")" href="@StatusLink("pending")">@T("Pending") <span class="count">@Model.PendingCount</span></a>
+        <a class="mg-tab @(Model.Status == "scheduled" ? "active" : "")" href="@StatusLink("scheduled")">@T("Scheduled") <span class="count">@Model.ScheduledCount</span></a>
+        <a class="mg-tab @(Model.Status == "delivered" ? "active" : "")" href="@StatusLink("delivered")">@T("Delivered") <span class="count">@Model.DeliveredCount</span></a>
+    </nav>
+
+    <form method="get" class="mg-toolbar" role="search">
+        <input type="hidden" name="status" value="@Model.Status" />
+        <div class="mg-search grow">
+            <i class="bi bi-search"></i>
+            <input type="search" name="q" value="@Model.Q" placeholder="@T("Search by #order, customer, phone or notes")" aria-label="@T("Search orders")" />
+        </div>
+        <div class="mg-range">
+            <input type="date" name="from" value="@from" aria-label="@T("From date")" max="@AdminUi.InputDate(DateTime.Today)" />
+            <span>@T("to")</span>
+            <input type="date" name="to" value="@to" aria-label="@T("To date")" max="@AdminUi.InputDate(DateTime.Today)" />
+        </div>
+        <button type="submit" class="btn-secondary mg-btn-sm"><i class="bi bi-funnel"></i> @T("Apply")</button>
+        @if (filtered)
+        {
+            <a asp-action="Index" class="mg-clear"><i class="bi bi-x-circle"></i> @T("Clear")</a>
+        }
+    </form>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="mg-empty">
+            @if (filtered)
+            {
+                <div class="ic"><i class="bi bi-search"></i></div>
+                <h3>@T("No orders match")</h3>
+                <p>@T("Try another search or date range.")</p>
+                <a asp-action="Index" class="btn-secondary">@T("Clear filters")</a>
+            }
+            else
+            {
+                <div class="ic"><i class="bi bi-receipt"></i></div>
+                <h3>@T("No orders yet")</h3>
+                <p>@T("Orders placed on the website show up here. You can also add a phone or in-store order.")</p>
+                <a asp-action="Create" class="btn-primary"><i class="bi bi-plus-lg"></i> @T("New order")</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="mg-table-wrap">
+            <table class="mg-table stack">
+                <thead>
+                    <tr>
+                        <th>@T("Order")</th>
+                        <th>@T("Customer")</th>
+                        <th>@T("Date")</th>
+                        <th>@T("Status")</th>
+                        <th class="num">@T("Items")</th>
+                        <th class="num">@T("Total")</th>
+                        <th class="end"><span class="visually-hidden">@T("Actions")</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Rows)
+                    {
+                        var st = AdminUi.StatusPill(AdminUi.State(o.DeliveryDate));
+                        <tr data-href="@Url.Action("Details", new { id = o.Id })">
+                            <td class="nowrap">
+                                <a class="mg-link" asp-action="Details" asp-route-id="@o.Id">#@o.Id</a>
+                                @if (o.Online)
+                                {
+                                    <span class="pill pill-accent" title="@T("Placed on the website")"><i class="bi bi-globe2"></i> @T("Online")</span>
+                                }
+                            </td>
+                            <td data-label="@T("Customer")">
+                                <div class="mg-cell">
+                                    <div class="mg-avatar">@AdminUi.Initial(o.Customer)</div>
+                                    <div>
+                                        <a class="t ellipsis" asp-controller="Customers" asp-action="Edit" asp-route-id="@o.CustomerId">@o.Customer</a>
+                                        <span class="s ltr">@o.Phone</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="nowrap" data-label="@T("Date")">@AdminUi.Date(o.Date)</td>
+                            <td data-label="@T("Status")">
+                                <span class="pill @st.Css"><i class="bi @st.Icon"></i> @st.Label</span>
+                                @if (o.DeliveryDate != null)
+                                {
+                                    <span class="s muted d-block" style="font-size: 12px; margin-top: 3px">@AdminUi.Date(o.DeliveryDate.Value)</span>
+                                }
+                            </td>
+                            <td class="num" data-label="@T("Items")">
+                                @if (o.Units == 0)
+                                {
+                                    <span class="pill pill-danger" title="@T("This order has no products")">@T("Empty")</span>
+                                }
+                                else
+                                {
+                                    @o.Units
+                                }
+                            </td>
+                            <td class="num" data-label="@T("Total")"><strong>@AdminUi.Money(o.Total)</strong></td>
+                            <td class="end">
+                                <div class="mg-actions">
+                                    <a class="mg-icon-btn" asp-action="Details" asp-route-id="@o.Id" title="@T("Open")" aria-label="@T("Open order {0}", o.Id)"><i class="bi bi-eye"></i></a>
+                                    <a class="mg-icon-btn" asp-action="Edit" asp-route-id="@o.Id" title="@T("Edit")" aria-label="@T("Edit order {0}", o.Id)"><i class="bi bi-pencil"></i></a>
+                                    <a class="mg-icon-btn danger" asp-action="Delete" asp-route-id="@o.Id" title="@T("Delete")" aria-label="@T("Delete order {0}", o.Id)"><i class="bi bi-trash3"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                @if (filtered)
+                {
+                    <tfoot>
+                        <tr>
+                            <td colspan="5">@T("Total of the {0} shown", N(Model.Pager.Total, "order", "orders"))</td>
+                            <td class="num">@AdminUi.Money(Model.ShownRevenue)</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
+            </table>
+        </div>
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+</div>

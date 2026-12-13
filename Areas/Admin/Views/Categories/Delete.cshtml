@@ -1,0 +1,57 @@
+@model CategoryFormViewModel
+@{
+    ViewData["Title"] = T("Delete {0}", Model.Category.CategoryName);
+    var blocked = Model.Products > 0;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Categories")</a><i class="bi bi-chevron-right"></i>
+            <a asp-action="Edit" asp-route-id="@Model.Category.CategoryId">@Model.Category.CategoryName</a><i class="bi bi-chevron-right"></i><span>@T("Delete")</span>
+        </div>
+        <h1>@T("Delete category")</h1>
+    </div>
+</div>
+
+<div class="mg-card mg-danger">
+    <div class="mg-card-head"><h2><i class="bi bi-exclamation-triangle"></i> @(blocked ? T("This category isn't empty") : T("Delete this category?"))</h2></div>
+    <div class="mg-card-body">
+        <div class="mg-danger-target">
+            <div class="mg-thumb lg"><i class="bi bi-tag"></i></div>
+            <div>
+                <div class="t">@Model.Category.CategoryName</div>
+                <div class="s">@N(Model.Products, "product", "products")</div>
+            </div>
+        </div>
+
+        @if (blocked)
+        {
+            <div class="mg-note warn">
+                <i class="bi bi-info-circle"></i>
+                <div>@T("Move its {0} to another category, or delete them, before deleting this category.", N(Model.Products, "product", "products"))</div>
+            </div>
+        }
+        else
+        {
+            <div class="mg-note danger">
+                <i class="bi bi-trash3"></i>
+                <div>@T("The category will be deleted for good. This can't be undone.")</div>
+            </div>
+        }
+    </div>
+    <div class="mg-form-actions">
+        @if (blocked)
+        {
+            <a asp-controller="Items" asp-action="Index" asp-route-category="@Model.Category.CategoryId" class="btn-primary"><i class="bi bi-watch"></i> @T("See its products")</a>
+        }
+        else
+        {
+            <form asp-action="Delete" asp-route-id="@Model.Category.CategoryId" method="post" class="m-0">
+                <button type="submit" class="mg-btn-danger"><i class="bi bi-trash3"></i> @T("Delete category")</button>
+            </form>
+        }
+        <span class="spacer"></span>
+        <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+    </div>
+</div>

@@ -1,0 +1,363 @@
+@model Watches.Areas.Admin.ViewModels.WebmailViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = T("Webmail");
+    var inv = CultureInfo.InvariantCulture;
+    var open = Model.Open;
+    var folderTitle = Model.Folder switch
+    {
+        "unread" => T("Unread"),
+        "starred" => T("Starred"),
+        "trash" => T("Trash"),
+        _ => T("Inbox")
+    };
+    string? routeFolder = Model.Folder == "inbox" ? null : Model.Folder;
+
+    string When(DateTime d) =>
+        d.Date == DateTime.Today ? AdminUi.Time(d)
+        : d.Year == DateTime.Today.Year ? AdminUi.ShortDate(d)
+        : AdminUi.Date(d);
+
+    string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper();
+
+    bool IsReset(Watches.Models.ContactMessage m) => m.Subject.StartsWith("Password reset request", StringComparison.OrdinalIgnoreCase);
+
+    string ReplyLink(Watches.Models.ContactMessage m)
+    {
+        var subject = m.Subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? m.Subject : "Re: " + m.Subject;
+        var body = $"\n\n\n--- On {m.CreatedAt.ToString("dd MMM yyyy hh:mm tt", inv)}, {m.Name} wrote ---\n{m.Body}";
+        return $"mailto:{Uri.EscapeDataString(m.Email ?? "")}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}";
+    }
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Webmail")</h1>
+        <p>@T("Messages sent by customers from the store's \"Contact Us\" form.")</p>
+    </div>
+    <div class="page-actions">
+        <form asp-action="MarkAllRead" method="post" class="m-0">
+            <button type="submit" class="btn-secondary"><i class="bi bi-check2-all"></i> @T("Mark all as read")</button>
+        </form>
+        <a asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="contact" target="_blank" class="btn-secondary">
+            <i class="bi bi-box-arrow-up-right"></i> @T("Store contact form")
+        </a>
+    </div>
+</div>
+
+<!-- Quick stats -->
+<div class="mail-stats">
+    <div class="mail-stat-card">
+        <div class="mail-stat-header"><div class="mail-stat-icon"><i class="bi bi-inbox"></i></div></div>
+        <div class="mail-stat-content"><h3>@Model.InboxCount</h3><div class="mail-stat-label">@T("Messages")</div></div>
+    </div>
+    <div class="mail-stat-card">
+        <div class="mail-stat-header"><div class="mail-stat-icon"><i class="bi bi-envelope"></i></div></div>
+        <div class="mail-stat-content"><h3>@Model.UnreadCount</h3><div class="mail-stat-label">@T("Unread")</div></div>
+    </div>
+    <div class="mail-stat-card">
+        <div class="mail-stat-header"><div class="mail-stat-icon"><i class="bi bi-calendar-day"></i></div></div>
+        <div class="mail-stat-content"><h3>@Model.TodayCount</h3><div class="mail-stat-label">@T("Received today")</div></div>
+    </div>
+    <div class="mail-stat-card">
+        <div class="mail-stat-header"><div class="mail-stat-icon"><i class="bi bi-star"></i></div></div>
+        <div class="mail-stat-content"><h3>@Model.StarredCount</h3><div class="mail-stat-label">@T("Starred")</div></div>
+    </div>
+</div>
+
+<div class="webmail-container">
+    <!-- Folders -->
+    <aside class="mail-sidebar">
+        <button type="button" class="compose-btn" id="wmComposeOpen">
+            <i class="bi bi-pencil-square"></i> @T("Compose")
+        </button>
+        <nav class="mail-folders">
+            <ul class="folder-list">
+                <li class="folder-item">
+                    <a asp-action="Index" class="folder-link @(Model.Folder == "inbox" ? "active" : "")">
+                        <span class="folder-info"><i class="bi bi-inbox folder-icon"></i><span class="folder-name">@T("Inbox")</span></span>
+                        <span class="folder-count">@Model.InboxCount</span>
+                    </a>
+                </li>
+                <li class="folder-item">
+                    <a asp-action="Index" asp-route-folder="unread" class="folder-link @(Model.Folder == "unread" ? "active" : "")">
+                        <span class="folder-info"><i class="bi bi-envelope folder-icon"></i><span class="folder-name">@T("Unread")</span></span>
+                        <span class="folder-count">@Model.UnreadCount</span>
+                    </a>
+                </li>
+                <li class="folder-item">
+                    <a asp-action="Index" asp-route-folder="starred" class="folder-link @(Model.Folder == "starred" ? "active" : "")">
+                        <span class="folder-info"><i class="bi bi-star folder-icon"></i><span class="folder-name">@T("Starred")</span></span>
+                        <span class="folder-count">@Model.StarredCount</span>
+                    </a>
+                </li>
+                <li class="folder-item">
+                    <a asp-action="Index" asp-route-folder="trash" class="folder-link @(Model.Folder == "trash" ? "active" : "")">
+                        <span class="folder-info"><i class="bi bi-trash3 folder-icon"></i><span class="folder-name">@T("Trash")</span></span>
+                        <span class="folder-count">@Model.TrashCount</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        <div class="mail-labels">
+            <div class="labels-title">@T("About")</div>
+            <p class="compose-hint mb-0">
+                @T("New messages arrive here when a customer sends the \"Contact Us\" form on the store, or when someone asks for a password reset. Reply opens your email app.")
+            </p>
+        </div>
+    </aside>
+
+    <!-- List + reading pane -->
+    <section class="mail-main">
+        <div class="mail-toolbar">
+            <div class="toolbar-left">
+                <h5 class="m-0 fw-bold">@folderTitle</h5>
+                @if (Model.Folder == "trash" && Model.TrashCount > 0)
+                {
+                    <form asp-action="EmptyTrash" method="post" class="m-0" data-confirm="@T("Every message in Trash will be deleted permanently.")" data-confirm-title="@T("Empty Trash?")" data-confirm-ok="@T("Empty Trash")">
+                        <button type="submit" class="btn-danger-soft py-1 px-3"><i class="bi bi-trash3"></i> @T("Empty Trash")</button>
+                    </form>
+                }
+            </div>
+            <form method="get" asp-action="Index" class="toolbar-right m-0">
+                @if (routeFolder != null)
+                {
+                    <input type="hidden" name="folder" value="@routeFolder" />
+                }
+                <div class="search-box">
+                    <i class="bi bi-search search-icon"></i>
+                    <input type="search" name="q" value="@Model.Search" class="webmail-search-input" placeholder="@T("Search name, email, subject...")" />
+                </div>
+            </form>
+        </div>
+
+        <div class="mail-pane @(open != null ? "has-open" : "")">
+            <!-- Message list -->
+            <div class="mail-list">
+                @if (!Model.Messages.Any())
+                {
+                    <div class="empty-state">
+                        <i class="bi @(string.IsNullOrWhiteSpace(Model.Search) ? "bi-envelope-open" : "bi-search") empty-icon"></i>
+                        <div class="empty-title">@(string.IsNullOrWhiteSpace(Model.Search) ? T("{0} is empty", folderTitle) : T("No results"))</div>
+                        <div class="empty-description">
+                            @if (!string.IsNullOrWhiteSpace(Model.Search))
+                            {
+                                <span>@T("Nothing matches \"{0}\".", Model.Search) <a asp-action="Index" asp-route-folder="@routeFolder">@T("Clear search")</a></span>
+                            }
+                            else if (Model.Folder == "inbox")
+                            {
+                                <span>@T("When a customer sends the \"Contact Us\" form on the store, the message shows up here.")</span>
+                            }
+                        </div>
+                    </div>
+                }
+                @foreach (var m in Model.Messages)
+                {
+                    var isOpen = open?.ContactMessageId == m.ContactMessageId;
+                    <a class="mail-item @(m.IsRead ? "" : "unread") @(isOpen ? "selected" : "")"
+                       asp-action="Index" asp-route-folder="@routeFolder" asp-route-q="@Model.Search" asp-route-id="@m.ContactMessageId">
+                        <span class="@(m.IsRead ? "read-dot" : "unread-dot")" title="@(m.IsRead ? "" : T("Unread"))"></span>
+                        <div class="sender-avatar">@Initial(m.Name)</div>
+                        <div class="mail-content">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span class="sender-name">@m.Name</span>
+                                <span class="mail-time">@When(m.CreatedAt)</span>
+                            </div>
+                            <div class="mail-subject">
+                                @if (m.IsStarred)
+                                {
+                                    <i class="bi bi-star-fill text-warning me-1"></i>
+                                }
+                                @m.Subject
+                            </div>
+                            <div class="mail-preview">@m.Body</div>
+                        </div>
+                    </a>
+                }
+            </div>
+
+            <!-- Reading pane -->
+            <div class="email-view">
+                @if (open == null)
+                {
+                    <div class="empty-state">
+                        <i class="bi bi-envelope-paper empty-icon"></i>
+                        <div class="empty-title">@T("Select a message")</div>
+                        <div class="empty-description">@T("Choose a message from the list to read it.")</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="email-header">
+                        <div class="email-toolbar">
+                            <div class="email-actions">
+                                <a class="icon-action mail-back" asp-action="Index" asp-route-folder="@routeFolder" asp-route-q="@Model.Search" title="@T("Back to list")"><i class="bi bi-arrow-left"></i></a>
+
+                                @if (!open.IsDeleted)
+                                {
+                                    @if (!string.IsNullOrWhiteSpace(open.Email))
+                                    {
+                                        <a class="icon-action" href="@ReplyLink(open)" title="@T("Reply (opens your email app)")"><i class="bi bi-reply"></i></a>
+                                    }
+                                    <form asp-action="ToggleStar" method="post">
+                                        <input type="hidden" name="id" value="@open.ContactMessageId" />
+                                        <input type="hidden" name="folder" value="@routeFolder" />
+                                        <input type="hidden" name="q" value="@Model.Search" />
+                                        <input type="hidden" name="stay" value="true" />
+                                        <button type="submit" class="icon-action @(open.IsStarred ? "starred" : "")" title="@(open.IsStarred ? T("Remove star") : T("Star"))">
+                                            <i class="bi @(open.IsStarred ? "bi-star-fill" : "bi-star")"></i>
+                                        </button>
+                                    </form>
+                                    <form asp-action="MarkUnread" method="post">
+                                        <input type="hidden" name="id" value="@open.ContactMessageId" />
+                                        <input type="hidden" name="folder" value="@routeFolder" />
+                                        <input type="hidden" name="q" value="@Model.Search" />
+                                        <button type="submit" class="icon-action" title="@T("Mark as unread")"><i class="bi bi-envelope"></i></button>
+                                    </form>
+                                    <form asp-action="Delete" method="post">
+                                        <input type="hidden" name="id" value="@open.ContactMessageId" />
+                                        <input type="hidden" name="folder" value="@routeFolder" />
+                                        <input type="hidden" name="q" value="@Model.Search" />
+                                        <button type="submit" class="icon-action danger" title="@T("Move to Trash")"><i class="bi bi-trash3"></i></button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="Restore" method="post">
+                                        <input type="hidden" name="id" value="@open.ContactMessageId" />
+                                        <button type="submit" class="icon-action" title="@T("Restore to Inbox")"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                    </form>
+                                    <form asp-action="DeleteForever" method="post" data-confirm="@T("The message will be deleted permanently.")" data-confirm-title="@T("Delete this message?")">
+                                        <input type="hidden" name="id" value="@open.ContactMessageId" />
+                                        <button type="submit" class="icon-action danger" title="@T("Delete forever")"><i class="bi bi-x-octagon"></i></button>
+                                    </form>
+                                }
+                            </div>
+                            @if (IsReset(open))
+                            {
+                                <span class="mail-tag reset">@T("Password reset")</span>
+                            }
+                            else
+                            {
+                                <span class="mail-tag">@T("Contact form")</span>
+                            }
+                        </div>
+
+                        <div class="email-subject">@open.Subject</div>
+
+                        <div class="email-info">
+                            <div class="sender-info">
+                                <div class="sender-avatar-lg">@Initial(open.Name)</div>
+                                <div class="sender-details">
+                                    <div class="sender-name-lg">@open.Name</div>
+                                    <div class="sender-email">
+                                        @if (!string.IsNullOrWhiteSpace(open.Email))
+                                        {
+                                            <a class="ltr" href="mailto:@open.Email">@open.Email</a>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(open.Phone))
+                                        {
+                                            <span class="ms-2"><i class="bi bi-telephone"></i> <a class="ltr" href="tel:@open.Phone">@open.Phone</a></span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="email-meta">
+                                <div class="email-date">@AdminUi.LongDate(open.CreatedAt) · @AdminUi.Time(open.CreatedAt)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="email-body">
+                        <div class="email-content">@open.Body</div>
+
+                        @if (IsReset(open))
+                        {
+                            <div class="auth-note mt-4">
+                                <i class="bi bi-info-circle"></i>
+                                <div>
+                                    @T("To reset this password, open Users, click Edit on the account and type a new password.")
+                                    <a asp-controller="Users" asp-action="Index">@T("Open Users")</a>
+                                </div>
+                            </div>
+                        }
+
+                        @if (!open.IsDeleted && !string.IsNullOrWhiteSpace(open.Email))
+                        {
+                            <div class="mt-4">
+                                <a href="@ReplyLink(open)" class="btn-primary d-inline-flex"><i class="bi bi-reply"></i> @T("Reply to {0}", open.Name)</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Compose: opens the user's email app with the message filled in -->
+<div class="compose-modal" id="wmCompose" aria-hidden="true">
+    <div class="compose-content" role="dialog" aria-modal="true" aria-labelledby="wmComposeTitle">
+        <div class="compose-header">
+            <h3 class="compose-title" id="wmComposeTitle">@T("New message")</h3>
+            <button type="button" class="close-compose" id="wmComposeClose" aria-label="@T("Close")">&times;</button>
+        </div>
+        <form id="wmComposeForm">
+            <div class="compose-body">
+                <div class="compose-field">
+                    <label class="compose-label" for="wmTo">@T("To")</label>
+                    <input class="compose-input" id="wmTo" type="email" required placeholder="customer@example.com" value="@(open?.Email ?? "")" />
+                </div>
+                <div class="compose-field">
+                    <label class="compose-label" for="wmSubject">@T("Subject")</label>
+                    <input class="compose-input" id="wmSubject" type="text" required />
+                </div>
+                <textarea class="compose-textarea" id="wmBody" placeholder="@T("Write your message...")"></textarea>
+            </div>
+            <div class="compose-footer">
+                <span class="compose-hint"><i class="bi bi-info-circle"></i> @T("Opens in your email app (Outlook, Gmail app...)")</span>
+                <div class="compose-actions">
+                    <button type="button" class="btn-secondary" id="wmComposeCancel">@T("Cancel")</button>
+                    <button type="submit" class="btn-primary"><i class="bi bi-send"></i> @T("Send")</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const modal = document.getElementById("wmCompose");
+            const form = document.getElementById("wmComposeForm");
+            const to = document.getElementById("wmTo");
+
+            function openCompose() {
+                modal.classList.add("active");
+                modal.setAttribute("aria-hidden", "false");
+                (to.value ? document.getElementById("wmSubject") : to).focus();
+            }
+            function closeComposeModal() {
+                modal.classList.remove("active");
+                modal.setAttribute("aria-hidden", "true");
+            }
+
+            document.getElementById("wmComposeOpen").addEventListener("click", openCompose);
+            document.getElementById("wmComposeClose").addEventListener("click", closeComposeModal);
+            document.getElementById("wmComposeCancel").addEventListener("click", closeComposeModal);
+            modal.addEventListener("click", (e) => { if (e.target === modal) closeComposeModal(); });
+            document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeComposeModal(); });
+
+            form.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const subject = document.getElementById("wmSubject").value;
+                const body = document.getElementById("wmBody").value;
+                window.location.href = "mailto:" + encodeURIComponent(to.value) +
+                    "?subject=" + encodeURIComponent(subject) +
+                    "&body=" + encodeURIComponent(body);
+                closeComposeModal();
+                adminToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Opening your email app..."))));
+            });
+        })();
+    </script>
+}

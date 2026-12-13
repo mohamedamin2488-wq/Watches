@@ -1,0 +1,55 @@
+@model PagerModel
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+
+    string Link(int page)
+    {
+        var values = new RouteValueDictionary();
+        foreach (var kv in Model.Route)
+            if (!string.IsNullOrEmpty(kv.Value)) values[kv.Key] = kv.Value;
+        if (page > 1) values["page"] = page;
+        return Url.Action(action, values) ?? "#";
+    }
+
+    // pages to show: first, last, and two around the current one
+    var pages = Enumerable.Range(1, Model.TotalPages)
+        .Where(p => p == 1 || p == Model.TotalPages || Math.Abs(p - Model.Page) <= 2)
+        .ToList();
+}
+<div class="mg-card-foot">
+    <span>
+        @if (Model.Total == 0)
+        {
+            <text>@T("No results")</text>
+        }
+        else
+        {
+            @Html.Raw(T("Showing {0}–{1} of {2}", $"<strong>{Model.From}</strong>", $"<strong>{Model.To}</strong>", $"<strong>{AdminUi.Num(Model.Total)}</strong>"))
+        }
+    </span>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mg-pager" aria-label="@T("Pages")">
+            <a href="@Link(Model.Page - 1)" class="@(Model.Page <= 1 ? "disabled" : "")" aria-label="@T("Previous page")"><i class="bi @(IsArabic ? "bi-chevron-right" : "bi-chevron-left")"></i></a>
+            @{ var last = 0; }
+            @foreach (var p in pages)
+            {
+                if (last > 0 && p - last > 1)
+                {
+                    <span class="gap">…</span>
+                }
+                if (p == Model.Page)
+                {
+                    <span class="current" aria-current="page">@p</span>
+                }
+                else
+                {
+                    <a href="@Link(p)">@p</a>
+                }
+                last = p;
+            }
+            <a href="@Link(Model.Page + 1)" class="@(Model.Page >= Model.TotalPages ? "disabled" : "")" aria-label="@T("Next page")"><i class="bi @(IsArabic ? "bi-chevron-left" : "bi-chevron-right")"></i></a>
+        </nav>
+    }
+</div>

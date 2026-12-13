@@ -1,0 +1,244 @@
+@model Watches.Areas.Admin.ViewModels.SettingsViewModel
+@{
+    ViewData["Title"] = T("Settings");
+    var name = Model.Profile.UserName;
+    var initial = string.IsNullOrWhiteSpace(name) ? "A" : name.Substring(0, 1).ToUpper();
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <h1>@T("Settings")</h1>
+        <p>@T("Manage your account, password, language and how the dashboard looks.")</p>
+    </div>
+</div>
+
+<div class="settings-container">
+    <!-- Sections -->
+    <aside class="settings-sidebar">
+        <ul class="settings-nav">
+            <li class="settings-nav-item"><a href="#profile" class="settings-nav-link" data-section="profile"><i class="bi bi-person"></i> @T("Profile")</a></li>
+            <li class="settings-nav-item"><a href="#security" class="settings-nav-link" data-section="security"><i class="bi bi-shield-lock"></i> @T("Password & Security")</a></li>
+            <li class="settings-nav-item"><a href="#appearance" class="settings-nav-link" data-section="appearance"><i class="bi bi-palette"></i> @T("Appearance & language")</a></li>
+            <li class="settings-nav-item"><a href="#account" class="settings-nav-link" data-section="account"><i class="bi bi-info-circle"></i> @T("Account")</a></li>
+        </ul>
+    </aside>
+
+    <div class="settings-content">
+        <!-- Profile -->
+        <section class="settings-section" id="profile">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="bi bi-person"></i> @T("Profile")</h2>
+                    <p class="section-description mb-0">@T("Your name in the dashboard and how to reach you.")</p>
+                </div>
+            </div>
+
+            <div class="settings-profile-card">
+                <div class="big-avatar">@initial</div>
+                <div>
+                    <h4>@name</h4>
+                    <p>@(string.Join(", ", Model.Roles)) · @(string.IsNullOrEmpty(Model.Profile.Email) ? T("No email set") : Model.Profile.Email)</p>
+                </div>
+            </div>
+
+            <form asp-action="Profile" method="post" novalidate>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Profile.UserName" class="form-label"></label>
+                        <input asp-for="Profile.UserName" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="Profile.UserName" class="field-error"></span>
+                        <div class="form-text">@T("You use this name to log in.")</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Profile.Email" class="form-label"></label>
+                        <input asp-for="Profile.Email" class="form-control" placeholder="name@example.com" autocomplete="email" />
+                        <span asp-validation-for="Profile.Email" class="field-error"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Profile.PhoneNumber" class="form-label"></label>
+                        <input asp-for="Profile.PhoneNumber" class="form-control" placeholder="+20 100 000 0000" autocomplete="tel" />
+                        <span asp-validation-for="Profile.PhoneNumber" class="field-error"></span>
+                    </div>
+                </div>
+                <div class="settings-actions">
+                    <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @T("Save profile")</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Security -->
+        <section class="settings-section" id="security">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="bi bi-shield-lock"></i> @T("Password & Security")</h2>
+                    <p class="section-description mb-0">@T("Use a strong password: at least 6 characters with an uppercase letter, a number and a symbol.")</p>
+                </div>
+            </div>
+
+            <form asp-action="Password" method="post" novalidate>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Password.CurrentPassword" class="form-label"></label>
+                        <input asp-for="Password.CurrentPassword" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password.CurrentPassword" class="field-error"></span>
+                    </div>
+                    <div class="w-100 m-0"></div>
+                    <div class="col-md-6">
+                        <label asp-for="Password.NewPassword" class="form-label"></label>
+                        <input asp-for="Password.NewPassword" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="Password.NewPassword" class="field-error"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Password.ConfirmPassword" class="form-label"></label>
+                        <input asp-for="Password.ConfirmPassword" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="Password.ConfirmPassword" class="field-error"></span>
+                    </div>
+                </div>
+                <div class="settings-actions">
+                    <button type="submit" class="btn-primary"><i class="bi bi-key"></i> @T("Change password")</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Appearance -->
+        <section class="settings-section" id="appearance">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="bi bi-palette"></i> @T("Appearance & language")</h2>
+                    <p class="section-description mb-0">@T("Saved in this browser. You can also switch from the buttons at the top.")</p>
+                </div>
+            </div>
+
+            <h3 class="settings-sub">@T("Language")</h3>
+            <div class="radio-cards mb-4">
+                <a class="radio-card @(IsArabic ? "" : "selected")" asp-controller="Language" asp-action="Set" asp-route-lang="en" asp-route-returnUrl="@(Url.Action("Index") + "#appearance")" lang="en">
+                    <div class="radio-icon"><i class="bi bi-translate"></i></div>
+                    <div class="radio-title">English</div>
+                    <div class="radio-description">Left to right</div>
+                </a>
+                <a class="radio-card @(IsArabic ? "selected" : "")" asp-controller="Language" asp-action="Set" asp-route-lang="ar" asp-route-returnUrl="@(Url.Action("Index") + "#appearance")" lang="ar">
+                    <div class="radio-icon"><i class="bi bi-translate"></i></div>
+                    <div class="radio-title">العربية</div>
+                    <div class="radio-description">من اليمين لليسار</div>
+                </a>
+            </div>
+
+            <h3 class="settings-sub">@T("Theme")</h3>
+            <div class="radio-cards">
+                <label class="radio-card" data-theme="light">
+                    <input type="radio" name="theme" value="light" />
+                    <div class="radio-icon"><i class="bi bi-sun"></i></div>
+                    <div class="radio-title">@T("Light")</div>
+                    <div class="radio-description">@T("Bright background")</div>
+                </label>
+                <label class="radio-card" data-theme="dark">
+                    <input type="radio" name="theme" value="dark" />
+                    <div class="radio-icon"><i class="bi bi-moon-stars"></i></div>
+                    <div class="radio-title">@T("Dark")</div>
+                    <div class="radio-description">@T("Easier on the eyes at night")</div>
+                </label>
+                <label class="radio-card" data-theme="auto">
+                    <input type="radio" name="theme" value="auto" />
+                    <div class="radio-icon"><i class="bi bi-circle-half"></i></div>
+                    <div class="radio-title">@T("Automatic")</div>
+                    <div class="radio-description">@T("Follow the computer's setting")</div>
+                </label>
+            </div>
+
+            <div class="toggle-item mt-4">
+                <div class="toggle-info">
+                    <div class="toggle-title">@T("Collapsed sidebar")</div>
+                    <div class="toggle-description">@T("Show only the icons in the side menu (on large screens).")</div>
+                </div>
+                <label class="toggle-switch mb-0">
+                    <input type="checkbox" id="prefCollapsed" />
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </section>
+
+        <!-- Account -->
+        <section class="settings-section" id="account">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title"><i class="bi bi-info-circle"></i> @T("Account")</h2>
+                    <p class="section-description mb-0">@T("Information about your account.")</p>
+                </div>
+            </div>
+
+            <div class="info-grid mb-4">
+                <div class="info-tile"><div class="k">@T("Username")</div><div class="v">@name</div></div>
+                <div class="info-tile"><div class="k">@T("Role")</div><div class="v">@(Model.Roles.Any() ? string.Join(", ", Model.Roles) : "—")</div></div>
+                <div class="info-tile"><div class="k">@T("Dashboard users")</div><div class="v">@Model.UsersCount <a asp-controller="Users" asp-action="Index" class="small fw-normal ms-1">@T("Manage")</a></div></div>
+                <div class="info-tile"><div class="k">@T("Account ID")</div><div class="v small fw-normal">@Model.UserId</div></div>
+            </div>
+
+            <div class="danger-zone">
+                <div class="danger-title"><i class="bi bi-box-arrow-right"></i> @T("Sign out")</div>
+                <p class="danger-description">@T("Sign out of the dashboard on this browser.")</p>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                    <button type="submit" class="btn-danger-soft"><i class="bi bi-box-arrow-right"></i> @T("Sign out")</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const links = document.querySelectorAll(".settings-nav-link");
+            const sections = document.querySelectorAll(".settings-section");
+
+            function show(id) {
+                if (!document.getElementById(id)) id = "profile";
+                links.forEach((l) => l.classList.toggle("active", l.dataset.section === id));
+                sections.forEach((s) => s.classList.toggle("active", s.id === id));
+            }
+
+            links.forEach((l) =>
+                l.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    show(l.dataset.section);
+                    history.replaceState(null, "", "#" + l.dataset.section);
+                })
+            );
+
+            // After a failed save the server tells us which section to show;
+            // otherwise use the #hash (e.g. links from the profile menu).
+            const serverSection = "@Model.ActiveSection";
+            const hasErrors = @(ViewData.ModelState.IsValid ? "false" : "true");
+            show(hasErrors ? serverSection : (location.hash.slice(1) || serverSection));
+            window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+            // ---- Theme (uses setTheme() from admin.js) ----
+            const current = localStorage.getItem("theme") || "auto";
+            function markTheme(value) {
+                document.querySelectorAll(".radio-card[data-theme]").forEach((c) => {
+                    const on = c.dataset.theme === value;
+                    c.classList.toggle("selected", on);
+                    c.querySelector("input").checked = on;
+                });
+            }
+            markTheme(current);
+            document.querySelectorAll('input[name="theme"]').forEach((r) =>
+                r.addEventListener("change", () => {
+                    setTheme(r.value);
+                    markTheme(r.value);
+                    adminToast(t("Theme") + ": " + r.closest(".radio-card").querySelector(".radio-title").textContent);
+                })
+            );
+            // keep the cards in sync when the header button is used
+            document.addEventListener("themechange", () => markTheme(localStorage.getItem("theme") || "auto"));
+
+            // ---- Collapsed sidebar preference ----
+            const pref = document.getElementById("prefCollapsed");
+            pref.checked = localStorage.getItem("sidebarCollapsed") === "1";
+            pref.addEventListener("change", () => {
+                localStorage.setItem("sidebarCollapsed", pref.checked ? "1" : "0");
+                window.setSidebarCollapsed(pref.checked);
+                adminToast(pref.checked ? t("Sidebar collapsed") : t("Sidebar expanded"));
+            });
+        })();
+    </script>
+}

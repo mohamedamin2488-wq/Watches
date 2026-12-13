@@ -1,0 +1,141 @@
+@model CustomerFormViewModel
+@{
+    var isNew = Model.IsNew;
+    var c = Model.Customer;
+    ViewData["Title"] = isNew ? T("Add customer") : c.CustomerName;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Customers")</a><i class="bi bi-chevron-right"></i><span>@(isNew ? T("New") : "#" + c.CustomerId)</span>
+        </div>
+        <h1>@(isNew ? T("Add customer") : c.CustomerName)</h1>
+        <p>@(isNew ? T("Add someone who orders by phone or in person.") : T("Contact details and order history."))</p>
+    </div>
+    @if (!isNew)
+    {
+        <div class="page-actions">
+            <a asp-controller="SalesInvoices" asp-action="Create" asp-route-customer="@c.CustomerId" class="btn-primary"><i class="bi bi-bag-plus"></i> @T("New order")</a>
+        </div>
+    }
+</div>
+
+<div class="mg-layout">
+    <div>
+        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : c.CustomerId)" method="post" class="mg-form mg-card" novalidate>
+            <input type="hidden" asp-for="Customer.CustomerId" />
+            <div class="mg-card-head"><h2><i class="bi bi-person-vcard"></i> @T("Contact details")</h2></div>
+            <div class="mg-card-body">
+                <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Customer.CustomerName" class="form-label">@T("Full name") <span class="req">*</span></label>
+                        <input asp-for="Customer.CustomerName" class="form-control" maxlength="100" autocomplete="off" autofocus="@isNew" />
+                        <span asp-validation-for="Customer.CustomerName" class="field-error"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Customer.CustomerEmail" class="form-label">@T("Email") <span class="req">*</span></label>
+                        <input asp-for="Customer.CustomerEmail" type="email" class="form-control" placeholder="name@example.com" autocomplete="off" />
+                        <span asp-validation-for="Customer.CustomerEmail" class="field-error"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Customer.CustomerPhone" class="form-label">@T("Phone") <span class="req">*</span></label>
+                        <input asp-for="Customer.CustomerPhone" type="tel" class="form-control" placeholder="+20 100 000 0000" autocomplete="off" />
+                        <span asp-validation-for="Customer.CustomerPhone" class="field-error"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Customer.CustomerAddress" class="form-label">@T("Address") <span class="req">*</span></label>
+                        <textarea asp-for="Customer.CustomerAddress" class="form-control" rows="2" maxlength="250" placeholder="@T("City, street, building…")" style="min-height: 80px"></textarea>
+                        <span asp-validation-for="Customer.CustomerAddress" class="field-error"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="mg-form-actions">
+                <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @(isNew ? T("Save customer") : T("Save changes"))</button>
+                @if (isNew)
+                {
+                    <button type="submit" name="after" value="order" class="btn-secondary">@T("Save & create order")</button>
+                }
+                <span class="spacer"></span>
+                <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+            </div>
+        </form>
+
+        @if (!isNew)
+        {
+            <div class="mg-card">
+                <div class="mg-card-head">
+                    <h2><i class="bi bi-receipt"></i> @T("Orders")</h2>
+                    <span class="pill pill-muted">@Model.Orders.Count</span>
+                </div>
+                @if (Model.Orders.Count == 0)
+                {
+                    <div class="mg-empty" style="padding: 32px 16px">
+                        <p>@T("No orders yet.")</p>
+                        <a asp-controller="SalesInvoices" asp-action="Create" asp-route-customer="@c.CustomerId" class="btn-secondary mg-btn-sm"><i class="bi bi-bag-plus"></i> @T("Create an order")</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="mg-table-wrap">
+                        <table class="mg-table stack">
+                            <thead><tr><th>@T("Order")</th><th>@T("Date")</th><th>@T("Status")</th><th class="num">@T("Items")</th><th class="num">@T("Total")</th></tr></thead>
+                            <tbody>
+                                @foreach (var o in Model.Orders)
+                                {
+                                    var st = AdminUi.StatusPill(AdminUi.State(o.DeliveryDate));
+                                    <tr data-href="@Url.Action("Details", "SalesInvoices", new { id = o.Id })">
+                                        <td><a class="mg-link" asp-controller="SalesInvoices" asp-action="Details" asp-route-id="@o.Id">#@o.Id</a> @if (o.Online) { <span class="pill pill-accent">@T("Online")</span> }</td>
+                                        <td class="nowrap" data-label="@T("Date")">@AdminUi.Date(o.Date)</td>
+                                        <td data-label="@T("Status")"><span class="pill @st.Css"><i class="bi @st.Icon"></i> @st.Label</span></td>
+                                        <td class="num" data-label="@T("Items")">@o.Units</td>
+                                        <td class="num" data-label="@T("Total")"><strong>@AdminUi.Money(o.Total)</strong></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <aside class="mg-side">
+        @if (isNew)
+        {
+            <div class="mg-card">
+                <div class="mg-card-body">
+                    <div class="mg-note"><i class="bi bi-info-circle"></i><div>@T("Customers who order on the website are added automatically. Add one here only for phone or in-store orders.")</div></div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="mg-card">
+                <div class="mg-card-body" style="text-align: center">
+                    <div class="mg-avatar lg" style="margin: 0 auto 10px">@AdminUi.Initial(c.CustomerName)</div>
+                    <h3 style="font-size: 17px; font-weight: 700; margin: 0">@c.CustomerName</h3>
+                    <div style="font-size: 13px; color: var(--text-secondary)">@T("Customer #{0}", c.CustomerId)</div>
+                    <div class="d-flex justify-content-center gap-2" style="margin-top: 14px">
+                        <a class="mg-icon-btn" href="mailto:@c.CustomerEmail" title="@T("Send email")" aria-label="@T("Send email")"><i class="bi bi-envelope"></i></a>
+                        <a class="mg-icon-btn" href="tel:@c.CustomerPhone" title="@T("Call")" aria-label="@T("Call")"><i class="bi bi-telephone"></i></a>
+                    </div>
+                </div>
+                <div class="mg-card-body" style="border-top: 1px solid var(--border)">
+                    <ul class="mg-kv">
+                        <li><span class="k">@T("Orders")</span><span class="v">@Model.Orders.Count</span></li>
+                        <li><span class="k">@T("Items bought")</span><span class="v">@Model.Orders.Sum(o => o.Units)</span></li>
+                        <li><span class="k">@T("Last order")</span><span class="v">@(Model.Orders.Count == 0 ? "—" : AdminUi.Date(Model.Orders.Max(o => o.Date)))</span></li>
+                        <li class="total"><span class="k">@T("Total spent")</span><span class="v">@AdminUi.Money(Model.Spent)</span></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="mg-card">
+                <div class="mg-card-body">
+                    <a asp-action="Delete" asp-route-id="@c.CustomerId" class="mg-clear" style="color: var(--danger)"><i class="bi bi-trash3"></i> @T("Delete this customer")</a>
+                </div>
+            </div>
+        }
+    </aside>
+</div>

@@ -1,0 +1,114 @@
+@model OrderFormViewModel
+@{
+    var isNew = Model.IsNew;
+    var o = Model.Order;
+    ViewData["Title"] = isNew ? T("New order") : T("Edit order #{0}", o.SalesInvoiceId);
+    var noCustomers = Model.Customers == null || !Model.Customers.Any();
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Orders")</a><i class="bi bi-chevron-right"></i>
+            @if (isNew)
+            {
+                <span>@T("New")</span>
+            }
+            else
+            {
+                <a asp-action="Details" asp-route-id="@o.SalesInvoiceId">#@o.SalesInvoiceId</a><i class="bi bi-chevron-right"></i><span>@T("Edit")</span>
+            }
+        </div>
+        <h1>@(isNew ? T("New order") : T("Edit order"))@if (!isNew) { <span class="mg-id"> #@o.SalesInvoiceId</span> }</h1>
+        <p>@(isNew ? T("Choose the customer and date. You'll add the products on the next page.") : T("Change the customer, dates or notes. Products are managed on the order page."))</p>
+    </div>
+</div>
+
+@if (noCustomers)
+{
+    <div class="mg-note warn" style="margin-bottom: var(--gap)">
+        <i class="bi bi-exclamation-triangle"></i>
+        <div>@T("An order needs a customer, and there are none yet.") <a class="mg-link" asp-controller="Customers" asp-action="Create">@T("Add a customer first")</a></div>
+    </div>
+}
+
+<div class="mg-layout">
+    <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : o.SalesInvoiceId)" method="post" class="mg-form mg-card" novalidate>
+        <input type="hidden" asp-for="Order.SalesInvoiceId" />
+        <div class="mg-card-head"><h2><i class="bi bi-receipt"></i> @T("Order details")</h2></div>
+        <div class="mg-card-body">
+            <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Order.CustomerId" class="form-label">@T("Customer") <span class="req">*</span></label>
+                    <select asp-for="Order.CustomerId" asp-items="Model.Customers" class="form-select">
+                        <option value="0">@T("Choose a customer…")</option>
+                    </select>
+                    <span asp-validation-for="Order.CustomerId" class="field-error"></span>
+                    <div class="mg-help">@T("New customer?") <a class="mg-link" asp-controller="Customers" asp-action="Create">@T("Add them first")</a> @T("and choose “Save & create order”.")</div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Order.Date" class="form-label">@T("Order date") <span class="req">*</span></label>
+                    <input asp-for="Order.Date" type="date" class="form-control" value="@AdminUi.InputDate(o.Date == default ? null : o.Date)" max="@AdminUi.InputDate(DateTime.Today.AddDays(1))" />
+                    <span asp-validation-for="Order.Date" class="field-error"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Order.DeliveryDate" class="form-label">@T("Delivery date")</label>
+                    <input asp-for="Order.DeliveryDate" type="date" class="form-control" value="@AdminUi.InputDate(o.DeliveryDate)" />
+                    <span asp-validation-for="Order.DeliveryDate" class="field-error"></span>
+                    <div class="mg-help">@T("Leave empty while the order is waiting. A date today or earlier marks it delivered.")</div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Order.Notes" class="form-label">@T("Notes")</label>
+                    <textarea asp-for="Order.Notes" class="form-control" rows="3" maxlength="1000" placeholder="@T("Delivery address, gift wrapping, payment details…")"></textarea>
+                    <span asp-validation-for="Order.Notes" class="field-error"></span>
+                </div>
+            </div>
+        </div>
+        <div class="mg-form-actions">
+            <button type="submit" class="btn-primary" disabled="@noCustomers">
+                @if (isNew)
+                {
+                    <text>@T("Continue to products") <i class="bi bi-arrow-right"></i></text>
+                }
+                else
+                {
+                    <text><i class="bi bi-check2"></i> @T("Save changes")</text>
+                }
+            </button>
+            <span class="spacer"></span>
+            @if (isNew)
+            {
+                <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+            }
+            else
+            {
+                <a asp-action="Details" asp-route-id="@o.SalesInvoiceId" class="mg-clear">@T("Cancel")</a>
+            }
+        </div>
+    </form>
+
+    <aside class="mg-side">
+        <div class="mg-card">
+            <div class="mg-card-head"><h2><i class="bi bi-info-circle"></i> @T("How orders work")</h2></div>
+            <div class="mg-card-body">
+                @if (isNew)
+                {
+                    <ul class="mg-steps">
+                        <li class="now"><span class="dot"></span><div class="t">@T("Customer & date")</div><div class="s">@T("This page")</div></li>
+                        <li><span class="dot"></span><div class="t">@T("Add products")</div><div class="s">@T("Stock goes down automatically")</div></li>
+                        <li><span class="dot"></span><div class="t">@T("Mark delivered")</div><div class="s">@T("When the customer receives it")</div></li>
+                    </ul>
+                }
+                else
+                {
+                    <ul class="mg-kv">
+                        <li><span class="k">@T("Units")</span><span class="v">@Model.Units</span></li>
+                        <li class="total"><span class="k">@T("Total")</span><span class="v">@AdminUi.Money(Model.Total)</span></li>
+                    </ul>
+                    <a asp-action="Details" asp-route-id="@o.SalesInvoiceId" class="btn-secondary mg-btn-sm" style="margin-top: 12px; display: inline-flex"><i class="bi bi-bag"></i> @T("Manage products")</a>
+                }
+            </div>
+        </div>
+    </aside>
+</div>

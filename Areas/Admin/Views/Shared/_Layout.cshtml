@@ -1,0 +1,324 @@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@inject Watches.Data.StoreDbContext Db
+@inject UserManager<IdentityUser> UserManager
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+
+    string Active(params string[] names) =>
+        names.Any(c => string.Equals(ctrl, c, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+
+    var myId = UserManager.GetUserId(User) ?? "";
+    var myName = User.Identity?.Name ?? "Admin";
+
+    // Counters for the menu badges and the bell
+    var unreadChat = await Db.ChatMessages.CountAsync(m => m.ReceiverId == myId && !m.IsRead);
+    var unreadMail = await Db.ContactMessages.CountAsync(m => !m.IsRead && !m.IsDeleted);
+    var pendingOrders = await Db.SalesInvoice.CountAsync(s => s.DeliveryDate == null);
+    var lowStock = await Db.ItemsInfo.CountAsync(i => i.Qty <= AdminUi.LowStock);
+    var latestMail = await Db.ContactMessages
+        .Where(m => !m.IsRead && !m.IsDeleted)
+        .OrderByDescending(m => m.CreatedAt)
+        .Take(4)
+        .ToListAsync();
+    var notifyCount = unreadChat + unreadMail + (pendingOrders > 0 ? 1 : 0) + (lowStock > 0 ? 1 : 0);
+
+    var here = Context.Request.Path + Context.Request.QueryString;
+    var rtl = IsArabic;
+    string Badge(int n) => n > 99 ? "99+" : n.ToString();
+}
+<!DOCTYPE html>
+<html lang="@Code" dir="@Dir">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@(ViewData["Title"] ?? T("Dashboard")) · @T("Your Watches Admin")</title>
+    <link rel="shortcut icon" href="~/Admin/assets/images/favicon.ico" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    @if (rtl)
+    {
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <link href="~/Admin/assets/css/bootstrap.rtl.min.css" rel="stylesheet">
+    }
+    else
+    {
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <link href="~/Admin/assets/css/bootstrap.min.css" rel="stylesheet">
+    }
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="~/Admin/assets/css/style.css" rel="stylesheet" asp-append-version="true">
+    <link href="~/Admin/assets/css/admin-custom.css" rel="stylesheet" asp-append-version="true">
+    <link href="~/Admin/assets/css/manage.css" rel="stylesheet" asp-append-version="true">
+    <link href="~/Admin/assets/css/shell.css" rel="stylesheet" asp-append-version="true">
+    @if (rtl)
+    {
+        <link href="~/Admin/assets/css/rtl.css" rel="stylesheet" asp-append-version="true">
+    }
+    @await RenderSectionAsync("Styles", required: false)
+    <script>
+        // dashboard texts used by the scripts (empty in English)
+        window.L = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(JsTexts()));
+        window.t = function (s) { return (window.L && window.L[s]) || s; };
+        window.adminLang = "@Code";
+    </script>
+</head>
+<body class="@(rtl ? "rtl" : "")">
+    <script>
+        // Apply the saved theme/sidebar before the page is drawn (no flash)
+        (function () {
+            var t = localStorage.getItem("theme");
+            if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.body.classList.add("dark-mode");
+            }
+        })();
+    </script>
+
+    <!-- ========== TOP BAR ========== -->
+    <header>
+        <nav class="navbar" aria-label="@T("Top bar")">
+            <div class="d-flex align-items-center gap-2">
+                <button class="icon-btn d-lg-none" id="hambBtn" type="button" aria-label="@T("Open menu")" title="@T("Open menu")">
+                    <i class="bi bi-list"></i>
+                </button>
+                <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="navbar-brand">
+                    <div class="logo" aria-hidden="true"><img src="~/Admin/assets/images/icon-logo.png" alt=""></div>
+                    <div class="brand-text d-none d-sm-block">
+                        <h1>@T("Your Watches")</h1>
+                        <p>@T("Admin Dashboard")</p>
+                    </div>
+                </a>
+                <button class="icon-btn d-none d-lg-grid ms-2" id="collapseBtn" type="button" aria-pressed="false" aria-label="@T("Collapse sidebar")" title="@T("Collapse sidebar")">
+                    <i class="bi bi-layout-sidebar"></i>
+                </button>
+            </div>
+
+            <div class="topbar-actions" role="group" aria-label="@T("Header actions")">
+                <!-- Search (filters the lists/tables on the current page) -->
+                <div class="dropdown">
+                    <button class="icon-btn" id="searchBtn" type="button"
+                            data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                            aria-label="@T("Search this page")" title="@T("Search this page") (Ctrl+K)">
+                        <i class="bi bi-search"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end search-dropdown" id="searchDropdown">
+                        <input type="text" class="search-input" placeholder="@T("Search this page...")" id="pageSearchInput" autocomplete="off">
+                        <div class="page-search-hint" id="pageSearchHint"></div>
+                    </div>
+                </div>
+
+                <!-- View the store -->
+                <a class="icon-btn d-none d-sm-grid" asp-area="" asp-controller="Home" asp-action="Index" target="_blank" aria-label="@T("View store")" title="@T("View store")">
+                    <i class="bi bi-shop"></i>
+                </a>
+
+                <!-- Language -->
+                <a class="lang-btn" asp-area="Admin" asp-controller="Language" asp-action="Set"
+                   asp-route-lang="@(rtl ? "en" : "ar")" asp-route-returnUrl="@here"
+                   lang="@(rtl ? "en" : "ar")"
+                   title="@(rtl ? "Switch to English" : "التبديل إلى العربية")">
+                    <i class="bi bi-translate"></i><span>@(rtl ? "English" : "العربية")</span>
+                </a>
+
+                <!-- Theme -->
+                <button class="icon-btn" id="themeToggle" type="button" aria-label="@T("Toggle light/dark mode")" title="@T("Toggle light/dark mode")">
+                    <i class="bi bi-moon-stars" id="themeIcon"></i>
+                </button>
+
+                <!-- Notifications -->
+                <div class="dropdown notify-dropdown">
+                    <button class="icon-btn position-relative" id="notifyBtn" type="button"
+                            data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                            aria-label="@T("Notifications")" title="@T("Notifications")">
+                        <i class="bi bi-bell"></i>
+                        @if (notifyCount > 0)
+                        {
+                            <span class="nav-badge">@Badge(notifyCount)</span>
+                        }
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end notify-menu">
+                        <div class="notify-head">@T("Notifications")</div>
+                        <div class="notify-list custom-scrollbar">
+                            @if (notifyCount == 0)
+                            {
+                                <div class="notify-empty">
+                                    <i class="bi bi-bell-slash"></i>
+                                    <span>@T("You're all caught up")</span>
+                                </div>
+                            }
+                            @if (pendingOrders > 0)
+                            {
+                                <a class="notify-item" asp-area="Admin" asp-controller="SalesInvoices" asp-action="Index" asp-route-status="pending">
+                                    <span class="ni-icon warning"><i class="bi bi-hourglass-split"></i></span>
+                                    <span class="ni-body"><strong>@N(pendingOrders, "order", "orders") @T("waiting for delivery")</strong><small>@T("Set a delivery date or mark them delivered")</small></span>
+                                </a>
+                            }
+                            @if (lowStock > 0)
+                            {
+                                <a class="notify-item" asp-area="Admin" asp-controller="Items" asp-action="Index" asp-route-stock="alert">
+                                    <span class="ni-icon danger"><i class="bi bi-box-seam"></i></span>
+                                    <span class="ni-body"><strong>@N(lowStock, "product", "products") @T("low on stock")</strong><small>@T("Restock them before they run out")</small></span>
+                                </a>
+                            }
+                            @if (unreadChat > 0)
+                            {
+                                <a class="notify-item" asp-area="Admin" asp-controller="Chat" asp-action="Index">
+                                    <span class="ni-icon"><i class="bi bi-chat-dots"></i></span>
+                                    <span class="ni-body"><strong>@N(unreadChat, "unread chat message", "unread chat messages")</strong><small>@T("Open Chat")</small></span>
+                                </a>
+                            }
+                            @foreach (var m in latestMail)
+                            {
+                                <a class="notify-item" asp-area="Admin" asp-controller="Webmail" asp-action="Index" asp-route-id="@m.ContactMessageId">
+                                    <span class="ni-icon info">@AdminUi.Initial(m.Name)</span>
+                                    <span class="ni-body"><strong class="ellipsis">@m.Subject</strong><small>@m.Name · @AdminUi.DayTime(m.CreatedAt)</small></span>
+                                </a>
+                            }
+                        </div>
+                        <a class="all-notification" asp-area="Admin" asp-controller="Webmail" asp-action="Index">@T("Open Webmail") <i class="bi @(rtl ? "bi-arrow-left" : "bi-arrow-right")"></i></a>
+                    </div>
+                </div>
+
+                <!-- Profile -->
+                <div class="dropdown profile-dropdown">
+                    <button class="profile" id="profileBtn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="@T("Account")">
+                        <span class="avatar">@AdminUi.Initial(myName)</span>
+                        <span class="name d-none d-md-block">@myName</span>
+                        <i class="bi bi-chevron-down d-none d-md-inline small"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end mt-2">
+                        <li><h6 class="dropdown-header">@T("Signed in as") @myName</h6></li>
+                        <li><a class="dropdown-item" asp-area="Admin" asp-controller="Settings" asp-action="Index" asp-fragment="profile"><i class="bi bi-person"></i> @T("Profile")</a></li>
+                        <li><a class="dropdown-item" asp-area="Admin" asp-controller="Settings" asp-action="Index" asp-fragment="security"><i class="bi bi-shield-lock"></i> @T("Password & Security")</a></li>
+                        <li><a class="dropdown-item" asp-area="Admin" asp-controller="Settings" asp-action="Index" asp-fragment="appearance"><i class="bi bi-palette"></i> @T("Appearance & language")</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form asp-area="Admin" asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> @T("Sign out")</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ========== SIDEBAR ========== -->
+    <aside class="sidebar" id="sidebar" aria-label="@T("Main menu")">
+        <nav>
+            <ul class="menu">
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="@Active("Home")" title="@T("Dashboard")">
+                        <i class="bi bi-grid-1x2"></i><span class="label">@T("Dashboard")</span>
+                    </a>
+                </li>
+
+                <li class="menu-section"><span>@T("Sales")</span></li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="SalesInvoices" asp-action="Index" class="@Active("SalesInvoices")" title="@T("Orders")">
+                        <i class="bi bi-bag-check"></i><span class="label">@T("Orders")</span>
+                        @if (pendingOrders > 0)
+                        {
+                            <span class="menu-badge warn" title="@T("Waiting for delivery")">@Badge(pendingOrders)</span>
+                        }
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Customers" asp-action="Index" class="@Active("Customers")" title="@T("Customers")">
+                        <i class="bi bi-people"></i><span class="label">@T("Customers")</span>
+                    </a>
+                </li>
+
+                <li class="menu-section"><span>@T("Catalog")</span></li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Items" asp-action="Index" class="@Active("Items")" title="@T("Products")">
+                        <i class="bi bi-watch"></i><span class="label">@T("Products")</span>
+                        @if (lowStock > 0)
+                        {
+                            <span class="menu-badge danger" title="@T("Low stock")">@Badge(lowStock)</span>
+                        }
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Categories" asp-action="Index" class="@Active("Categories")" title="@T("Categories")">
+                        <i class="bi bi-tags"></i><span class="label">@T("Categories")</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Slider" asp-action="Index" class="@Active("Slider")" title="@T("Home slider")">
+                        <i class="bi bi-images"></i><span class="label">@T("Home slider")</span>
+                    </a>
+                </li>
+
+                <li class="menu-section"><span>@T("Messages")</span></li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Webmail" asp-action="Index" class="@Active("Webmail")" title="@T("Webmail")">
+                        <i class="bi bi-envelope"></i><span class="label">@T("Webmail")</span>
+                        @if (unreadMail > 0)
+                        {
+                            <span class="menu-badge">@Badge(unreadMail)</span>
+                        }
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Chat" asp-action="Index" class="@Active("Chat")" title="@T("Team chat")" id="chatMenuLink">
+                        <i class="bi bi-chat-dots"></i><span class="label">@T("Team chat")</span>
+                        @if (unreadChat > 0)
+                        {
+                            <span class="menu-badge" id="chatMenuBadge">@Badge(unreadChat)</span>
+                        }
+                    </a>
+                </li>
+
+                <li class="menu-section"><span>@T("Administration")</span></li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Users" asp-action="Index" class="@Active("Users")" title="@T("Users")">
+                        <i class="bi bi-person-gear"></i><span class="label">@T("Users")</span>
+                    </a>
+                </li>
+                <li class="menu-item">
+                    <a asp-area="Admin" asp-controller="Settings" asp-action="Index" class="@Active("Settings")" title="@T("Settings")">
+                        <i class="bi bi-gear"></i><span class="label">@T("Settings")</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="sidebar-foot">
+            <a asp-area="" asp-controller="Home" asp-action="Index" target="_blank" title="@T("View store")">
+                <i class="bi bi-box-arrow-up-right"></i><span class="label">@T("View store")</span>
+            </a>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="main" id="main">
+        @if (TempData["Toast"] is string toast)
+        {
+            <div class="admin-toast" role="status" id="adminToast">
+                <i class="bi bi-check-circle"></i> @toast
+            </div>
+        }
+        @if (TempData["Error"] is string toastError)
+        {
+            <div class="admin-toast error" role="alert" id="adminToastError">
+                <i class="bi bi-exclamation-circle"></i> @toastError
+            </div>
+        }
+
+        @RenderBody()
+    </main>
+
+    <footer class="footer">
+        © @DateTime.Now.Year @T("Your Watches") · @T("Admin Dashboard")
+    </footer>
+
+    <script src="~/Admin/assets/js/bootstrap.bundle.min.js"></script>
+    <script src="~/Admin/assets/plugin/chart/chart.js"></script>
+    <script src="~/Admin/assets/js/admin.js" asp-append-version="true"></script>
+    <script src="~/Admin/assets/js/manage.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

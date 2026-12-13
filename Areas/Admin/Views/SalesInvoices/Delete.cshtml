@@ -1,0 +1,61 @@
+@model OrderDeleteViewModel
+@{
+    var o = Model.Order;
+    ViewData["Title"] = T("Delete order #{0}", o.SalesInvoiceId);
+    var delivered = AdminUi.State(o.DeliveryDate) == AdminUi.OrderState.Delivered;
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Orders")</a><i class="bi bi-chevron-right"></i>
+            <a asp-action="Details" asp-route-id="@o.SalesInvoiceId">#@o.SalesInvoiceId</a><i class="bi bi-chevron-right"></i><span>@T("Delete")</span>
+        </div>
+        <h1>@T("Delete order")</h1>
+    </div>
+</div>
+
+<form asp-action="Delete" asp-route-id="@o.SalesInvoiceId" method="post" class="mg-card mg-danger">
+    <div class="mg-card-head"><h2><i class="bi bi-exclamation-triangle"></i> @T("Delete order #{0}?", o.SalesInvoiceId)</h2></div>
+    <div class="mg-card-body">
+        <div class="mg-danger-target">
+            <div class="mg-avatar lg">@AdminUi.Initial(o.Customer?.CustomerName)</div>
+            <div>
+                <div class="t">@o.Customer?.CustomerName</div>
+                <div class="s">@T("Placed {0}", AdminUi.Date(o.Date)) · @N(Model.Units, "unit", "units") · <span class="ltr">@AdminUi.Money(Model.Total)</span></div>
+            </div>
+        </div>
+
+        @if (Model.Lines.Count > 0)
+        {
+            <ul class="mg-kv" style="margin-bottom: 16px">
+                @foreach (var l in Model.Lines)
+                {
+                    <li><span class="k">@l.Qty × @l.Name</span><span class="v">@AdminUi.Money(l.Total)</span></li>
+                }
+            </ul>
+
+            <span class="mg-label">@T("What about the stock?")</span>
+            <div class="mg-choice" style="margin-bottom: 16px">
+                <label>
+                    <input type="radio" name="restock" value="true" checked="@(!delivered)" />
+                    <span>@T("Return the {0} to stock", N(Model.Units, "unit", "units"))<small>@T("Choose this if the order was cancelled and the watches are still here.")</small></span>
+                </label>
+                <label>
+                    <input type="radio" name="restock" value="false" checked="@delivered" />
+                    <span>@T("Don't change the stock")<small>@T("Choose this if the watches were already handed over.")</small></span>
+                </label>
+            </div>
+        }
+
+        <div class="mg-note danger">
+            <i class="bi bi-trash3"></i>
+            <div>@T("The order will be deleted for good and removed from your sales figures. This can't be undone.")</div>
+        </div>
+    </div>
+    <div class="mg-form-actions">
+        <button type="submit" class="mg-btn-danger"><i class="bi bi-trash3"></i> @T("Delete order")</button>
+        <span class="spacer"></span>
+        <a asp-action="Details" asp-route-id="@o.SalesInvoiceId" class="mg-clear">@T("Cancel")</a>
+    </div>
+</form>

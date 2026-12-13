@@ -1,0 +1,43 @@
+@{
+    Layout = "_AuthLayout";
+    var code = (int)(ViewData["Code"] ?? 404);
+
+    var (icon, title, text) = code switch
+    {
+        404 => ("bi-compass", T("Page not found"),
+                T("The page you're looking for doesn't exist or was moved. Check the address, or go back to the dashboard.")),
+        403 => ("bi-shield-lock", T("Access denied"),
+                T("Your account doesn't have permission to open this page. Sign in with an admin account.")),
+        500 => ("bi-exclamation-octagon", T("Something went wrong"),
+                T("The server hit an unexpected error while loading this page. Please try again in a moment. If it keeps happening, tell the developer what you were doing.")),
+        _ => ("bi-exclamation-circle", T("Something went wrong"), T("The request could not be completed."))
+    };
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+}
+
+<div class="error-page">
+    <div class="error-container">
+        <div class="error-icon"><i class="bi @icon"></i></div>
+        <h1 class="error-title">@code</h1>
+        <h2 class="error-subtitle">@title</h2>
+        <p class="error-description">@text</p>
+
+        <div class="error-actions">
+            @if (isSignedIn)
+            {
+                <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn-primary"><i class="bi bi-speedometer2"></i> @T("Go to dashboard")</a>
+            }
+            else
+            {
+                <a asp-area="Admin" asp-controller="Account" asp-action="Login" class="btn-primary"><i class="bi bi-box-arrow-in-right"></i> @T("Sign in")</a>
+            }
+            <a href="javascript:history.back()" class="btn-secondary"><i class="bi bi-arrow-left"></i> @T("Go back")</a>
+            @if (code == 500)
+            {
+                <a href="javascript:location.reload()" class="btn-secondary"><i class="bi bi-arrow-clockwise"></i> @T("Try again")</a>
+            }
+        </div>
+
+        <div class="error-code">@T("Error code {0}", code) · @T("Your Watches Admin")</div>
+    </div>
+</div>

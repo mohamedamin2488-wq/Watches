@@ -1,0 +1,466 @@
+﻿@model DashboardViewModel
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = T("Dashboard");
+    var m = Model;
+    var hour = m.Now.Hour;
+    var greeting = hour < 12 ? T("Good morning") : hour < 18 ? T("Good afternoon") : T("Good evening");
+    var rtl = IsArabic;
+    var arrow = rtl ? "bi-chevron-left" : "bi-chevron-right";
+
+    var chartJson = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        days = new { labels = m.Daily.Select(p => p.Label), values = m.Daily.Select(p => p.Value), counts = m.Daily.Select(p => p.Count) },
+        months = new { labels = m.Monthly.Select(p => p.Label), values = m.Monthly.Select(p => p.Value), counts = m.Monthly.Select(p => p.Count) },
+        cats = new { labels = m.CategorySales.Select(p => p.Label), values = m.CategorySales.Select(p => p.Value), counts = m.CategorySales.Select(p => p.Count) },
+        text = new { revenue = T("Revenue"), orders = T("orders"), order = T("order"), units = T("units sold"), showTable = T("Show as table"), hideTable = T("Hide table") },
+        rtl
+    });
+    var hasDaily = m.Daily.Any(p => p.Value > 0);
+    var hasMonthly = m.Monthly.Any(p => p.Value > 0);
+    var catMax = m.CategorySales.Any() ? m.CategorySales.Max(c => c.Value) : 0;
+    var topMax = m.TopProducts.Any() ? m.TopProducts.Max(p => p.Units) : 0;
+
+    // trend pill: +12% / -5% against the same days of last month
+    IHtmlContent Trend(decimal now, decimal before)
+    {
+        var change = AdminUi.Change(now, before);
+        if (change == null) return Html.Raw($"<span class=\"trend flat\">{T("New")}</span>");
+        var css = change > 0 ? "up" : change < 0 ? "down" : "flat";
+        var icon = change > 0 ? "bi-arrow-up-right" : change < 0 ? "bi-arrow-down-right" : "bi-dash";
+        return Html.Raw($"<span class=\"trend {css}\"><i class=\"bi {icon}\"></i>{AdminUi.Percent(change.Value)}</span>");
+    }
+    var stockAlerts = m.LowStockCount + m.OutOfStockCount;
+}
+
+<!-- Heading -->
+<div class="dash-head">
+    <div>
+        <div class="date"><i class="bi bi-calendar3"></i> @AdminUi.LongDate(m.Now)</div>
+        <h1>@(greeting + (rtl ? "، " : ", ") + m.UserName)</h1>
+        <p>@T("Here's how your store is doing today.")</p>
+    </div>
+    <div class="dash-actions">
+        <a asp-controller="Items" asp-action="Create" class="btn-secondary"><i class="bi bi-plus-lg"></i> @T("Add product")</a>
+        <a asp-controller="SalesInvoices" asp-action="Create" class="btn-primary"><i class="bi bi-bag-plus"></i> @T("New order")</a>
+    </div>
+</div>
+
+<!-- KPIs: this month so far -->
+<section class="kpi-grid" aria-label="@T("This month")">
+    <a class="kpi" asp-controller="SalesInvoices" asp-action="Index">
+        <div class="kpi-top">
+            <span class="kpi-label">@T("Revenue this month")</span>
+            <span class="kpi-icon success"><i class="bi bi-cash-stack"></i></span>
+        </div>
+        <div class="kpi-value">@AdminUi.Money(m.RevenueMonth)</div>
+        <div class="kpi-foot">@Trend(m.RevenueMonth, m.RevenuePrevPeriod) <span>@T("vs same days last month")</span></div>
+    </a>
+    <a class="kpi" asp-controller="SalesInvoices" asp-action="Index">
+        <div class="kpi-top">
+            <span class="kpi-label">@T("Orders this month")</span>
+            <span class="kpi-icon"><i class="bi bi-bag-check"></i></span>
+        </div>
+        <div class="kpi-value">@AdminUi.Num(m.OrdersMonth)</div>
+        <div class="kpi-foot">@Trend(m.OrdersMonth, m.OrdersPrevPeriod) <span>@T("{0} orders in total", AdminUi.Num(m.OrdersCount))</span></div>
+    </a>
+    <div class="kpi">
+        <div class="kpi-top">
+            <span class="kpi-label">@T("Average order value")</span>
+            <span class="kpi-icon info"><i class="bi bi-receipt"></i></span>
+        </div>
+        <div class="kpi-value">@AdminUi.Money(m.OrdersMonth > 0 ? m.AvgOrderMonth : m.AvgOrderAll)</div>
+        <div class="kpi-foot">
+            @if (m.OrdersMonth > 0)
+            {
+                @Trend(m.AvgOrderMonth, m.AvgOrderPrev) <span>@T("this month")</span>
+            }
+            else
+            {
+                <span>@T("All time · no orders this month yet")</span>
+            }
+        </div>
+    </div>
+    <a class="kpi" asp-controller="Customers" asp-action="Index">
+        <div class="kpi-top">
+            <span class="kpi-label">@T("Customers")</span>
+            <span class="kpi-icon warning"><i class="bi bi-people"></i></span>
+        </div>
+        <div class="kpi-value">@AdminUi.Num(m.CustomersCount)</div>
+        <div class="kpi-foot"><span>@T("{0} new this month", AdminUi.Num(m.NewCustomersMonth))</span></div>
+    </a>
+</section>
+
+<!-- Needs attention -->
+<section class="attention" aria-label="@T("Needs attention")">
+    <a class="att @(m.PendingOrders == 0 ? "ok" : "")" asp-controller="SalesInvoices" asp-action="Index" asp-route-status="pending">
+        <span class="ni-icon warning"><i class="bi bi-hourglass-split"></i></span>
+        <span><span class="n d-block">@AdminUi.Num(m.PendingOrders)</span><span class="k d-block">@T("Orders waiting for delivery")</span></span>
+        <span class="go"><i class="bi @arrow"></i></span>
+    </a>
+    <a class="att" asp-controller="SalesInvoices" asp-action="Index" asp-route-status="scheduled">
+        <span class="ni-icon info"><i class="bi bi-truck"></i></span>
+        <span><span class="n d-block">@AdminUi.Num(m.ScheduledOrders)</span><span class="k d-block">@T("Upcoming deliveries")</span></span>
+        <span class="go"><i class="bi @arrow"></i></span>
+    </a>
+    <a class="att @(stockAlerts == 0 ? "ok" : "")" asp-controller="Items" asp-action="Index" asp-route-stock="alert">
+        <span class="ni-icon danger"><i class="bi bi-box-seam"></i></span>
+        <span>
+            <span class="n d-block">@AdminUi.Num(stockAlerts)</span>
+            <span class="k d-block">@T("Low or out of stock") @if (m.OutOfStockCount > 0) { <text>· @T("{0} out", m.OutOfStockCount)</text> }</span>
+        </span>
+        <span class="go"><i class="bi @arrow"></i></span>
+    </a>
+    <a class="att @(m.UnreadMessages == 0 ? "ok" : "")" asp-controller="Webmail" asp-action="Index">
+        <span class="ni-icon"><i class="bi bi-envelope"></i></span>
+        <span><span class="n d-block">@AdminUi.Num(m.UnreadMessages)</span><span class="k d-block">@T("Unread messages")</span></span>
+        <span class="go"><i class="bi @arrow"></i></span>
+    </a>
+</section>
+
+<!-- Sales over time + by category -->
+<div class="dash-grid">
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@T("Sales")</h3>
+                <p class="sub" id="salesSub">@T("Revenue per day · last 30 days")</p>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <div class="seg" role="group" aria-label="@T("Period")">
+                    <button type="button" class="on" data-range="days">@T("30 days")</button>
+                    <button type="button" data-range="months">@T("12 months")</button>
+                </div>
+                <button type="button" class="chart-table-toggle" data-table="salesTable">@T("Show as table")</button>
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="chart-box">
+                <canvas id="salesChart" role="img" aria-label="@T("Bar chart of revenue over time")"></canvas>
+                <div class="panel-empty position-absolute top-0 start-0 w-100 h-100 d-none" id="salesEmpty">
+                    <i class="bi bi-bar-chart"></i>@T("No sales in this period yet")
+                </div>
+            </div>
+            <table class="chart-data-table d-none" id="salesTable">
+                <thead><tr><th>@T("Period")</th><th>@T("Orders")</th><th>@T("Revenue")</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@T("Sales by category")</h3>
+                <p class="sub">@T("Revenue from each category, all time")</p>
+            </div>
+            <a class="link" asp-controller="Categories" asp-action="Index">@T("Categories")</a>
+        </div>
+        <div class="panel-body flush">
+            @if (!m.CategorySales.Any())
+            {
+                <div class="panel-empty"><i class="bi bi-pie-chart"></i>@T("No sales yet")</div>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var c in m.CategorySales)
+                    {
+                        var share = m.Revenue == 0 ? 0 : c.Value / m.Revenue * 100;
+                        <li>
+                            <div class="main-col">
+                                <div class="d-flex justify-content-between gap-2">
+                                    <span class="t ellipsis">@c.Label</span>
+                                    <span class="end"><strong class="money d-inline">@AdminUi.Money(c.Value)</strong></span>
+                                </div>
+                                <div class="bar-track" aria-hidden="true"><span style="width:@((catMax == 0 ? 0 : c.Value / catMax * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                                <span class="s">@N(c.Count, "unit sold", "units sold") · @share.ToString("0", System.Globalization.CultureInfo.InvariantCulture)% @T("of revenue")</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>
+
+<!-- Recent orders + best sellers -->
+<div class="dash-grid">
+    <section class="panel">
+        <div class="panel-head">
+            <h3>@T("Recent orders")</h3>
+            <a class="link" asp-controller="SalesInvoices" asp-action="Index">@T("View all")</a>
+        </div>
+        <div class="panel-body flush">
+            @if (!m.RecentOrders.Any())
+            {
+                <div class="panel-empty">
+                    <i class="bi bi-bag"></i>@T("No orders yet.")
+                    <a asp-controller="SalesInvoices" asp-action="Create" class="btn-secondary mg-btn-sm">@T("Create the first order")</a>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="dash-table">
+                        <thead>
+                            <tr>
+                                <th>@T("Order")</th>
+                                <th>@T("Customer")</th>
+                                <th>@T("Date")</th>
+                                <th>@T("Status")</th>
+                                <th class="num">@T("Total")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in m.RecentOrders)
+                            {
+                                var st = AdminUi.StatusPill(AdminUi.State(o.DeliveryDate, m.Now));
+                                <tr data-href="@Url.Action("Details", "SalesInvoices", new { id = o.Id })">
+                                    <td class="text-nowrap">
+                                        <a class="mg-link" asp-controller="SalesInvoices" asp-action="Details" asp-route-id="@o.Id"><strong>#@o.Id</strong></a>
+                                        @if (o.Online) { <span class="pill pill-accent ms-1">@T("Online")</span> }
+                                    </td>
+                                    <td><span class="ellipsis d-inline-block" style="max-width:180px">@o.Customer</span><small class="d-block text-secondary">@N(o.ItemsCount, "item", "items")</small></td>
+                                    <td class="text-nowrap">@AdminUi.Date(o.Date)</td>
+                                    <td><span class="pill @st.Css"><i class="bi @st.Icon"></i> @st.Label</span></td>
+                                    <td class="num"><strong class="money">@AdminUi.Money(o.Total)</strong></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@T("Best sellers")</h3>
+                <p class="sub">@T("Most units sold · last 90 days")</p>
+            </div>
+            <a class="link" asp-controller="Items" asp-action="Index">@T("Products")</a>
+        </div>
+        <div class="panel-body flush">
+            @if (!m.TopProducts.Any())
+            {
+                <div class="panel-empty"><i class="bi bi-trophy"></i>@T("No sales in the last 90 days")</div>
+            }
+            else
+            {
+                <ul class="rows">
+                    @{ var rank = 0; }
+                    @foreach (var p in m.TopProducts)
+                    {
+                        rank++;
+                        <li>
+                            <span class="rank">@rank</span>
+                            <span class="thumb">@if (p.Image != null) { <img src="@p.Image" alt="" loading="lazy" /> } else { <i class="bi bi-watch"></i> }</span>
+                            <div class="main-col">
+                                <a class="t ellipsis" asp-controller="Items" asp-action="Edit" asp-route-id="@p.Id">@p.Name</a>
+                                <div class="bar-track" aria-hidden="true"><span style="width:@((topMax == 0 ? 0 : p.Units * 100.0 / topMax).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                            </div>
+                            <div class="end"><strong>@N(p.Units, "unit", "units")</strong><small class="money">@AdminUi.Money(p.Revenue)</small></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>
+
+<!-- Stock & messages -->
+<div class="dash-grid even">
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@T("Stock alerts")</h3>
+                <p class="sub">@T("{0} units or fewer left", AdminUi.LowStock) · @T("Stock value") <span class="money">@AdminUi.Money(m.StockValue)</span></p>
+            </div>
+            <a class="link" asp-controller="Items" asp-action="Index" asp-route-stock="alert">@T("View all")</a>
+        </div>
+        <div class="panel-body flush">
+            @if (!m.LowStock.Any())
+            {
+                <div class="panel-empty"><i class="bi bi-check2-circle" style="color:var(--success);opacity:1"></i>@T("All products have enough stock")</div>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var item in m.LowStock)
+                    {
+                        <li>
+                            <span class="thumb">@if (item.Image != null) { <img src="@item.Image" alt="" loading="lazy" /> } else { <i class="bi bi-watch"></i> }</span>
+                            <div class="main-col">
+                                <a class="t ellipsis" asp-controller="Items" asp-action="Edit" asp-route-id="@item.Id">@item.Name</a>
+                                <span class="s money">@AdminUi.Money(item.Price)</span>
+                            </div>
+                            <span class="pill @AdminUi.StockPill(item.Qty).Css">@AdminUi.StockPill(item.Qty).Label</span>
+                            <a asp-controller="Items" asp-action="Edit" asp-route-id="@item.Id" class="btn-secondary mg-btn-sm">@T("Restock")</a>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (m.NoImageCount > 0)
+            {
+                <a class="dash-foot-note" asp-controller="Items" asp-action="Index" asp-route-stock="noimg">
+                    <i class="bi bi-image"></i> @N(m.NoImageCount, "product has no pictures", "products have no pictures") — @T("add some so they sell better")
+                </a>
+            }
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h3>@T("Latest messages")</h3>
+            <a class="link" asp-controller="Webmail" asp-action="Index">@T("Open Webmail")</a>
+        </div>
+        <div class="panel-body flush">
+            @if (!m.LatestMessages.Any())
+            {
+                <div class="panel-empty"><i class="bi bi-envelope-open"></i>@T("No messages yet. Messages sent from the store's \"Contact Us\" form appear here.")</div>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var msg in m.LatestMessages)
+                    {
+                        <li>
+                            <span class="thumb">@AdminUi.Initial(msg.Name)</span>
+                            <div class="main-col">
+                                <a class="t ellipsis" asp-controller="Webmail" asp-action="Index" asp-route-id="@msg.ContactMessageId">
+                                    @if (!msg.IsRead) { <span class="unread-dot" title="@T("Unread")"></span> }@msg.Subject
+                                </a>
+                                <span class="s ellipsis">@msg.Name · @AdminUi.DayTime(msg.CreatedAt)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const data = @Html.Raw(chartJson);
+            const tx = data.text;
+            const money = (v) => "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const compact = (v) => "$" + Number(v).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
+            const canvas = document.getElementById("salesChart");
+            const empty = document.getElementById("salesEmpty");
+            const sub = document.getElementById("salesSub");
+            const tableBody = document.querySelector("#salesTable tbody");
+            const subs = { days: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Revenue per day · last 30 days"))), months: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T("Revenue per month · last 12 months"))) };
+            let range = "days";
+            let chart = null;
+
+            function draw() {
+                if (chart) { chart.destroy(); chart = null; }
+                const set = data[range];
+                const hasData = set.values.some((v) => v > 0);
+                empty.classList.toggle("d-none", hasData);
+                canvas.classList.toggle("invisible", !hasData);
+                sub.textContent = subs[range];
+
+                // table view (always filled, for screen readers and "Show as table")
+                tableBody.innerHTML = "";
+                set.labels.forEach((l, i) => {
+                    const tr = document.createElement("tr");
+                    [l, set.counts[i], money(set.values[i])].forEach((v) => {
+                        const td = document.createElement("td");
+                        td.textContent = v;
+                        tr.appendChild(td);
+                    });
+                    tableBody.appendChild(tr);
+                });
+
+                if (!hasData || typeof Chart === "undefined") return;
+                const text = themeColor("--text-secondary");
+                const grid = themeColor("--border");
+                const accent = themeColor("--accent");
+                const labels = data.rtl ? [...set.labels].reverse() : set.labels;
+                const values = data.rtl ? [...set.values].reverse() : set.values;
+                const counts = data.rtl ? [...set.counts].reverse() : set.counts;
+
+                chart = new Chart(canvas, {
+                    type: "bar",
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: accent,
+                            hoverBackgroundColor: accent,
+                            borderRadius: 4,
+                            borderSkipped: "start",
+                            maxBarThickness: range === "days" ? 14 : 28,
+                            categoryPercentage: 0.75,
+                            barPercentage: 0.9
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 250 },
+                        interaction: { mode: "index", intersect: false },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                rtl: data.rtl,
+                                backgroundColor: themeColor("--card"),
+                                titleColor: themeColor("--text"),
+                                bodyColor: themeColor("--text"),
+                                borderColor: grid,
+                                borderWidth: 1,
+                                padding: 10,
+                                displayColors: false,
+                                callbacks: {
+                                    label: (ctx) => {
+                                        const n = counts[ctx.dataIndex];
+                                        return [tx.revenue + ": " + money(ctx.parsed.y), n + " " + (n === 1 ? tx.order : tx.orders)];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, border: { color: grid }, ticks: { color: text, maxRotation: 0, autoSkip: true, autoSkipPadding: 12 } },
+                            y: {
+                                position: data.rtl ? "right" : "left",
+                                beginAtZero: true,
+                                grid: { color: grid, drawTicks: false },
+                                border: { display: false },
+                                ticks: { color: text, padding: 8, callback: (v) => compact(v), maxTicksLimit: 6 }
+                            }
+                        }
+                    }
+                });
+            }
+
+            document.querySelectorAll(".seg button").forEach((b) => {
+                b.addEventListener("click", () => {
+                    document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+                    range = b.dataset.range;
+                    draw();
+                });
+            });
+
+            // start on 12 months when the last 30 days had no sales
+            if (!@(hasDaily ? "true" : "false") && @(hasMonthly ? "true" : "false")) {
+                document.querySelector('.seg button[data-range="months"]').click();
+            } else {
+                draw();
+            }
+            document.addEventListener("themechange", draw);
+
+            document.querySelectorAll(".chart-table-toggle").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const table = document.getElementById(btn.dataset.table);
+                    const hidden = table.classList.toggle("d-none");
+                    btn.textContent = hidden ? tx.showTable : tx.hideTable;
+                });
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,90 @@
+@model CategoryFormViewModel
+@{
+    var isNew = Model.IsNew;
+    ViewData["Title"] = isNew ? T("Add category") : T("Edit {0}", Model.Category.CategoryName);
+}
+
+<div class="page-header">
+    <div class="page-title">
+        <div class="mg-crumbs">
+            <a asp-action="Index">@T("Categories")</a><i class="bi bi-chevron-right"></i><span>@(isNew ? T("New") : Model.Category.CategoryName)</span>
+        </div>
+        <h1>@(isNew ? T("Add category") : T("Edit category"))</h1>
+        <p>@(isNew ? T("Give the new group a short, clear name.") : T("Renaming a category updates it everywhere in the store."))</p>
+    </div>
+</div>
+
+<div class="mg-layout">
+    <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Category.CategoryId)" method="post" class="mg-form mg-card" novalidate>
+        <input type="hidden" asp-for="Category.CategoryId" />
+        <div class="mg-card-head"><h2><i class="bi bi-tag"></i> @T("Category")</h2></div>
+        <div class="mg-card-body">
+            <div asp-validation-summary="ModelOnly" class="mg-errors"></div>
+            <label asp-for="Category.CategoryName" class="form-label">@T("Category name") <span class="req">*</span></label>
+            <input asp-for="Category.CategoryName" class="form-control" maxlength="60" placeholder="@T("e.g. Men's watches")" autofocus />
+            <span asp-validation-for="Category.CategoryName" class="field-error"></span>
+            <div class="mg-help">@T("Shown in the shop's filters and on every product in it.")</div>
+        </div>
+        <div class="mg-form-actions">
+            <button type="submit" class="btn-primary"><i class="bi bi-check2"></i> @(isNew ? T("Save category") : T("Save changes"))</button>
+            @if (isNew)
+            {
+                <button type="submit" name="after" value="product" class="btn-secondary">@T("Save & add a product")</button>
+            }
+            <span class="spacer"></span>
+            <a asp-action="Index" class="mg-clear">@T("Cancel")</a>
+        </div>
+    </form>
+
+    <aside class="mg-side">
+        @if (isNew)
+        {
+            <div class="mg-card">
+                <div class="mg-card-body">
+                    <div class="mg-note"><i class="bi bi-lightbulb"></i><div>@T("Keep names short and different from each other, such as Men, Women, Sport or Luxury.")</div></div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="mg-card">
+                <div class="mg-card-head">
+                    <h3><i class="bi bi-watch"></i> @T("Products") (@Model.Products)</h3>
+                    <a class="mg-link" asp-controller="Items" asp-action="Index" asp-route-category="@Model.Category.CategoryId" style="font-size: 13px">@T("View all")</a>
+                </div>
+                @if (Model.SampleProducts.Count == 0)
+                {
+                    <div class="mg-empty" style="padding: 28px 16px">
+                        <p>@T("No products in this category yet.")</p>
+                        <a asp-controller="Items" asp-action="Create" asp-route-category="@Model.Category.CategoryId" class="btn-secondary mg-btn-sm"><i class="bi bi-plus-lg"></i> @T("Add a product")</a>
+                    </div>
+                }
+                else
+                {
+                    <table class="mg-table">
+                        <tbody>
+                            @foreach (var p in Model.SampleProducts)
+                            {
+                                var img = p.ItemImages.OrderBy(i => i.ImageId).FirstOrDefault()?.ImageName;
+                                <tr data-href="@Url.Action("Edit", "Items", new { id = p.ItemId })">
+                                    <td>
+                                        <div class="mg-cell">
+                                            <div class="mg-thumb">@if (img != null) { <img src="@img" alt="" loading="lazy" /> } else { <i class="bi bi-image"></i> }</div>
+                                            <div><a class="t ellipsis" asp-controller="Items" asp-action="Edit" asp-route-id="@p.ItemId" style="max-width: 170px">@p.ItemName</a><span class="s">@AdminUi.Money(p.SalesPrice)</span></div>
+                                        </div>
+                                    </td>
+                                    <td class="end"><span class="pill @AdminUi.StockPill(p.Qty).Css">@p.Qty</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+            <div class="mg-card">
+                <div class="mg-card-body">
+                    <a asp-action="Delete" asp-route-id="@Model.Category.CategoryId" class="mg-clear" style="color: var(--danger)"><i class="bi bi-trash3"></i> @T("Delete this category")</a>
+                </div>
+            </div>
+        }
+    </aside>
+</div>
