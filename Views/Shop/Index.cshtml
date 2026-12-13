@@ -1,0 +1,158 @@
+@model ShopViewModel
+@{
+    var heading = Model.CategoryName ?? (string.IsNullOrEmpty(Model.Search) ? "All products" : "Search results");
+    ViewData["Title"] = Model.CategoryName ?? (string.IsNullOrEmpty(Model.Search) ? "Shop" : $"Search: {Model.Search}");
+    ViewData["Description"] = Model.CategoryName != null
+        ? $"Shop {Model.CategoryName} online at {StoreOptions.Value.Name}. Cash on delivery."
+        : null;
+
+    // keep the current filters when building links
+    object Route(int? category = -1, string? sort = null, int? page = null, bool? inStock = null) => new
+    {
+        q = string.IsNullOrEmpty(Model.Search) ? null : Model.Search,
+        category = category == -1 ? Model.CategoryId : category,
+        sort = (sort ?? Model.Sort) == "newest" ? null : (sort ?? Model.Sort),
+        inStock = (inStock ?? Model.InStock) ? true : (bool?)null,
+        page = page is > 1 ? page : null
+    };
+    var sorts = new[] { ("newest", "Newest"), ("price-asc", "Price: low to high"), ("price-desc", "Price: high to low"), ("name", "Name: A–Z") };
+}
+
+<section class="page-hero">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li><a asp-action="Index">Shop</a></li>
+                @if (Model.CategoryName != null)
+                {
+                    <li aria-current="page">@Model.CategoryName</li>
+                }
+            </ol>
+        </nav>
+        <h1>@heading</h1>
+        <p>
+            @if (!string.IsNullOrEmpty(Model.Search))
+            {
+                <span>@Model.Total result@(Model.Total == 1 ? "" : "s") for "<strong>@Model.Search</strong>"</span>
+            }
+            else
+            {
+                <span>@Model.Total product@(Model.Total == 1 ? "" : "s")</span>
+            }
+        </p>
+    </div>
+</section>
+
+<section class="section pt-4">
+    <div class="container">
+        <div class="shop-layout">
+            <!-- Filters -->
+            <aside class="shop-side" aria-label="Filters">
+                <form asp-action="Index" method="get" class="side-search" role="search">
+                    @if (Model.CategoryId.HasValue)
+                    {
+                        <input type="hidden" name="category" value="@Model.CategoryId" />
+                    }
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                    <input type="search" name="q" value="@Model.Search" placeholder="Search products" aria-label="Search products" />
+                </form>
+
+                <h3 class="side-title">Categories</h3>
+                <ul class="side-cats">
+                    <li>
+                        <a asp-action="Index" asp-all-route-data='ToDict(Route(category: null, page: 1))' class="@(Model.CategoryId == null ? "active" : "")">
+                            All products <span>@Model.AllCount</span>
+                        </a>
+                    </li>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <li>
+                            <a asp-action="Index" asp-all-route-data='ToDict(Route(category: c.Id, page: 1))' class="@(Model.CategoryId == c.Id ? "active" : "")">
+                                @c.Name <span>@c.Count</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+
+                <h3 class="side-title">Availability</h3>
+                <a class="side-check @(Model.InStock ? "on" : "")" asp-action="Index" asp-all-route-data='ToDict(Route(inStock: !Model.InStock, page: 1))'>
+                    <span class="box"><i class="fa fa-check"></i></span> In stock only
+                </a>
+            </aside>
+
+            <!-- Products -->
+            <div class="shop-main">
+                <div class="shop-toolbar">
+                    <span class="muted">
+                        @if (Model.Total > 0)
+                        {
+                            var from = (Model.Page - 1) * ShopController.PageSize + 1;
+                            var to = Math.Min(Model.Page * ShopController.PageSize, Model.Total);
+                            <text>Showing @from–@to of @Model.Total</text>
+                        }
+                    </span>
+                    <form asp-action="Index" method="get" class="sort-form">
+                        @if (!string.IsNullOrEmpty(Model.Search)) { <input type="hidden" name="q" value="@Model.Search" /> }
+                        @if (Model.CategoryId.HasValue) { <input type="hidden" name="category" value="@Model.CategoryId" /> }
+                        @if (Model.InStock) { <input type="hidden" name="inStock" value="true" /> }
+                        <label for="sort">Sort by</label>
+                        <select id="sort" name="sort" onchange="this.form.submit()">
+                            @foreach (var (value, label) in sorts)
+                            {
+                                <option value="@value" selected="@(Model.Sort == value)">@label</option>
+                            }
+                        </select>
+                        <noscript><button type="submit">Apply</button></noscript>
+                    </form>
+                </div>
+
+                @if (!Model.Products.Any())
+                {
+                    <div class="empty-box">
+                        <i class="fa fa-search"></i>
+                        <h3>No products found</h3>
+                        <p>Try another search word or category.</p>
+                        <a asp-action="Index" class="btn-brand">See all products</a>
+                    </div>
+                }
+                else
+                {
+                    <div class="product-grid grid-3">
+                        @foreach (var p in Model.Products)
+                        {
+                            <partial name="_ProductCard" model="p" />
+                        }
+                    </div>
+
+                    @if (Model.Pages > 1)
+                    {
+                        <nav class="pager" aria-label="Pages">
+                            @if (Model.Page > 1)
+                            {
+                                <a asp-action="Index" asp-all-route-data='ToDict(Route(page: Model.Page - 1))' aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+                            }
+                            @for (var i = 1; i <= Model.Pages; i++)
+                            {
+                                <a asp-action="Index" asp-all-route-data='ToDict(Route(page: i))' class="@(i == Model.Page ? "current" : "")" aria-current="@(i == Model.Page ? "page" : null)">@i</a>
+                            }
+                            @if (Model.Page < Model.Pages)
+                            {
+                                <a asp-action="Index" asp-all-route-data='ToDict(Route(page: Model.Page + 1))' aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+                            }
+                        </nav>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@functions {
+    // anonymous object → route values for asp-all-route-data (skips nulls)
+    static Dictionary<string, string> ToDict(object values) =>
+        values.GetType().GetProperties()
+            .Select(p => (p.Name, Value: p.GetValue(values)))
+            .Where(x => x.Value != null)
+            .ToDictionary(x => x.Name, x => x.Value is bool b ? (b ? "true" : "false") : x.Value!.ToString()!);
+}

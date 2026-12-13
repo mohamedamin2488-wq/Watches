@@ -1,0 +1,48 @@
+﻿@{
+    var store = StoreOptions.Value;
+    ViewData["Title"] = "Privacy policy";
+    ViewData["Description"] = $"How {store.Name} uses the information you share when you order or contact us.";
+}
+
+<section class="page-hero page-hero-sm">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li aria-current="page">Privacy policy</li>
+            </ol>
+        </nav>
+        <h1>Privacy policy</h1>
+    </div>
+</section>
+
+<section class="section pt-4">
+    <div class="container narrow">
+        <article class="card-box prose">
+            <p class="muted">This page explains what information @store.Name collects and how it's used.</p>
+
+            <h2>What we collect</h2>
+            <ul>
+                <li><strong>When you place an order:</strong> your name, phone number, email, delivery address and any notes you add.</li>
+                <li><strong>When you send a message:</strong> your name, email, phone (if you add it) and your message.</li>
+                <li><strong>Your cart:</strong> the products in your cart are saved in a small cookie on your device, so they're still there when you come back.</li>
+            </ul>
+
+            <h2>How we use it</h2>
+            <ul>
+                <li>To prepare and deliver your order and to contact you about it.</li>
+                <li>To answer your messages.</li>
+            </ul>
+            <p>We don't sell your information, and we only share it when that's needed to deliver your order.</p>
+
+            <h2>Cookies</h2>
+            <p>We use only the cookies the website needs to work: your cart and basic security cookies for the forms. We don't use advertising cookies.</p>
+
+            <h2>Your choices</h2>
+            <p>
+                You can ask us to correct or delete your information at any time.
+                <a asp-controller="Home" asp-action="Contact">Contact us</a> and tell us what you'd like changed.
+            </p>
+        </article>
+    </div>
+</section>

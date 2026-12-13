@@ -1,0 +1,170 @@
+@model ItemsInfo
+@{
+    var store = StoreOptions.Value;
+    var images = Model.ItemImages.OrderBy(i => i.ImageId).Select(i => i.ImageName).ToList();
+    var related = ViewBag.Related as List<ItemsInfo> ?? new List<ItemsInfo>();
+    var inStock = Model.Qty > 0;
+    var maxQty = Math.Min(Model.Qty, CartService.MaxPerItem);
+    var inCart = Cart.Items.TryGetValue(Model.ItemId, out var c) ? c : 0;
+
+    ViewData["Title"] = Model.ItemName;
+    ViewData["Description"] = $"{Model.ItemName} – {store.Price(Model.SalesPrice)}. {(inStock ? "In stock" : "Sold out")} at {store.Name}. Order online and pay cash on delivery.";
+    ViewData["OgImage"] = images.FirstOrDefault();
+}
+
+@section Head {
+    <script type="application/ld+json">
+        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Product",
+            ["name"] = Model.ItemName,
+            ["image"] = images.Select(i => $"{Context.Request.Scheme}://{Context.Request.Host}{i}").ToArray(),
+            ["category"] = Model.Category?.CategoryName,
+            ["offers"] = new Dictionary<string, object>
+            {
+                ["@type"] = "Offer",
+                ["price"] = Model.SalesPrice.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                ["priceCurrency"] = "USD",
+                ["availability"] = inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+            }
+        }))
+    </script>
+}
+
+<section class="section pt-4">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs crumbs-dark">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li><a asp-action="Index">Shop</a></li>
+                @if (Model.Category != null)
+                {
+                    <li><a asp-action="Index" asp-route-category="@Model.CategoryId">@Model.Category.CategoryName</a></li>
+                }
+                <li aria-current="page">@Model.ItemName</li>
+            </ol>
+        </nav>
+
+        <div class="row product-detail">
+            <!-- Gallery -->
+            <div class="col-lg-6 mb-4 mb-lg-0">
+                <div class="gallery">
+                    <div class="gallery-main">
+                        @if (images.Any())
+                        {
+                            <img id="galleryMain" src="@images[0]" alt="@Model.ItemName" />
+                        }
+                        else
+                        {
+                            <span class="product-noimg"><i class="fa fa-picture-o"></i></span>
+                        }
+                    </div>
+                    @if (images.Count > 1)
+                    {
+                        <div class="gallery-thumbs" role="list">
+                            @for (var i = 0; i < images.Count; i++)
+                            {
+                                <button type="button" class="thumb @(i == 0 ? "active" : "")" data-src="@images[i]" aria-label="Show image @(i + 1)" role="listitem">
+                                    <img src="@images[i]" alt="" loading="lazy" />
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Info -->
+            <div class="col-lg-6">
+                <div class="detail-info">
+                    @if (Model.Category != null)
+                    {
+                        <a class="product-cat" asp-action="Index" asp-route-category="@Model.CategoryId">@Model.Category.CategoryName</a>
+                    }
+                    <h1>@Model.ItemName</h1>
+                    <div class="detail-price">@store.Price(Model.SalesPrice)</div>
+
+                    <div class="stock-line">
+                        @if (!inStock)
+                        {
+                            <span class="stock stock-out"><i class="fa fa-times-circle"></i> Sold out</span>
+                        }
+                        else if (Model.Qty <= 5)
+                        {
+                            <span class="stock stock-low"><i class="fa fa-exclamation-circle"></i> Only @Model.Qty left, order soon</span>
+                        }
+                        else
+                        {
+                            <span class="stock stock-in"><i class="fa fa-check-circle"></i> In stock</span>
+                        }
+                        @if (inCart > 0)
+                        {
+                            <a asp-controller="Cart" asp-action="Index" class="in-cart"><i class="fa fa-shopping-bag"></i> @inCart in your cart</a>
+                        }
+                    </div>
+
+                    @if (TempData["CartError"] is string cartErr)
+                    {
+                        <div class="alert-box alert-err"><i class="fa fa-exclamation-circle"></i> @cartErr</div>
+                    }
+
+                    @if (inStock)
+                    {
+                        <form asp-controller="Cart" asp-action="Add" method="post" class="buy-box">
+                            <input type="hidden" name="id" value="@Model.ItemId" />
+                            <div class="qty" data-max="@maxQty">
+                                <button type="button" class="qty-btn" data-step="-1" aria-label="Less"><i class="fa fa-minus"></i></button>
+                                <input type="number" name="quantity" value="1" min="1" max="@maxQty" aria-label="Quantity" />
+                                <button type="button" class="qty-btn" data-step="1" aria-label="More"><i class="fa fa-plus"></i></button>
+                            </div>
+                            <button type="submit" class="btn-brand btn-lg-brand js-add-btn"><i class="fa fa-shopping-bag"></i> Add to cart</button>
+                            <button type="submit" name="buyNow" value="true" class="btn-outline-brand btn-lg-brand">Buy now</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="buy-box">
+                            <a asp-controller="Home" asp-action="Contact" class="btn-outline-brand btn-lg-brand"><i class="fa fa-bell-o"></i> Ask when it's back</a>
+                        </div>
+                    }
+
+                    <ul class="detail-perks">
+                        <li><i class="fa fa-money"></i> Pay cash on delivery</li>
+                        <li><i class="fa fa-shopping-cart"></i> Simple checkout, no account needed</li>
+                        <li><i class="fa fa-comments-o"></i> Questions? <a asp-controller="Home" asp-action="Contact">Message us</a></li>
+                    </ul>
+
+                    <dl class="specs">
+                        <dt>Product code</dt><dd>#@Model.ItemId</dd>
+                        @if (Model.Category != null)
+                        {
+                            <dt>Category</dt><dd>@Model.Category.CategoryName</dd>
+                        }
+                        <dt>Availability</dt><dd>@(inStock ? $"{Model.Qty} in stock" : "Sold out")</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (related.Any())
+{
+    <section class="section section-soft" aria-labelledby="relatedTitle">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">You may also like</span>
+                    <h2 id="relatedTitle">More in @Model.Category?.CategoryName</h2>
+                </div>
+                <a asp-action="Index" asp-route-category="@Model.CategoryId" class="link-more">See all <i class="fa fa-long-arrow-right"></i></a>
+            </div>
+            <div class="product-grid">
+                @foreach (var p in related)
+                {
+                    <partial name="_ProductCard" model="p" />
+                }
+            </div>
+        </div>
+    </section>
+}

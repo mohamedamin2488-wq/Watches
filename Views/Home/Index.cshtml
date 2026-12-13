@@ -1,0 +1,206 @@
+﻿@{
+    var store = StoreOptions.Value;
+    ViewData["Title"] = null; // home uses "Store | Tagline"
+    var sliders = ViewBag.Sliders as List<Slider> ?? new List<Slider>();
+    var latest = ViewBag.LatestWatches as List<ItemsInfo> ?? new List<ItemsInfo>();
+    var categories = ViewBag.Categories as List<CategoryCount> ?? new List<CategoryCount>();
+    var totalSlides = 1 + sliders.Count;
+}
+
+<!-- ===== Hero ===== -->
+<section class="hero" aria-label="Featured">
+    <div id="heroCarousel" class="carousel slide" data-ride="carousel" data-interval="6000">
+        <div class="carousel-inner">
+            <div class="carousel-item active">
+                <div class="container hero-slide">
+                    <div class="hero-text">
+                        <span class="eyebrow">New season</span>
+                        <h1>Smart watches &amp; cameras for every day</h1>
+                        <p>@store.Tagline. Order online in a few clicks and pay cash when your order arrives.</p>
+                        <div class="hero-actions">
+                            <a asp-controller="Shop" asp-action="Index" class="btn-brand">Shop now <i class="fa fa-long-arrow-right"></i></a>
+                            <a asp-controller="Home" asp-action="Contact" class="btn-ghost">Contact us</a>
+                        </div>
+                    </div>
+                    <div class="hero-img">
+                        <img src="~/images/slider-img.png" alt="Smart watches in different colors" />
+                    </div>
+                </div>
+            </div>
+
+            @foreach (var slide in sliders)
+            {
+                <div class="carousel-item">
+                    <div class="container hero-slide">
+                        <div class="hero-text">
+                            <span class="eyebrow">Featured</span>
+                            <h2 class="hero-title">@(string.IsNullOrWhiteSpace(slide.Description) ? "Discover our latest products" : slide.Description)</h2>
+                            <div class="hero-actions">
+                                <a asp-controller="Shop" asp-action="Index" class="btn-brand">Shop now <i class="fa fa-long-arrow-right"></i></a>
+                            </div>
+                        </div>
+                        <div class="hero-img">
+                            <img src="@Url.Content("~/Images/Sliders/" + slide.SliderImage)" alt="@slide.Description" loading="lazy" />
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (totalSlides > 1)
+        {
+            <ol class="carousel-indicators">
+                @for (var i = 0; i < totalSlides; i++)
+                {
+                    <li data-target="#heroCarousel" data-slide-to="@i" class="@(i == 0 ? "active" : "")" aria-label="Slide @(i + 1)"></li>
+                }
+            </ol>
+            <a class="carousel-control-prev" href="#heroCarousel" role="button" data-slide="prev" aria-label="Previous slide">
+                <span class="hero-arrow"><i class="fa fa-angle-left"></i></span>
+            </a>
+            <a class="carousel-control-next" href="#heroCarousel" role="button" data-slide="next" aria-label="Next slide">
+                <span class="hero-arrow"><i class="fa fa-angle-right"></i></span>
+            </a>
+        }
+    </div>
+</section>
+
+<!-- ===== Why shop with us ===== -->
+<section class="perks" aria-label="Why shop with us">
+    <div class="container">
+        <div class="perks-grid">
+            <div class="perk">
+                <i class="fa fa-money" aria-hidden="true"></i>
+                <div><strong>Cash on delivery</strong><span>Pay when your order arrives</span></div>
+            </div>
+            <div class="perk">
+                <i class="fa fa-shopping-bag" aria-hidden="true"></i>
+                <div><strong>Easy ordering</strong><span>Checkout in under a minute</span></div>
+            </div>
+            <div class="perk">
+                <i class="fa fa-check-circle-o" aria-hidden="true"></i>
+                <div><strong>Selected products</strong><span>Watches, cameras &amp; more</span></div>
+            </div>
+            <div class="perk">
+                <i class="fa fa-comments-o" aria-hidden="true"></i>
+                <div><strong>Here to help</strong><span>Questions? Just message us</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Categories ===== -->
+@if (categories.Any())
+{
+    <section class="section" aria-labelledby="catTitle">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Browse</span>
+                    <h2 id="catTitle">Shop by category</h2>
+                </div>
+                <a asp-controller="Shop" asp-action="Index" class="link-more">All products <i class="fa fa-long-arrow-right"></i></a>
+            </div>
+            <div class="cat-grid">
+                @foreach (var c in categories)
+                {
+                    <a class="cat-card" asp-controller="Shop" asp-action="Index" asp-route-category="@c.Id">
+                        <span class="cat-img">
+                            @if (!string.IsNullOrEmpty(c.Image))
+                            {
+                                <img src="@c.Image" alt="" loading="lazy" />
+                            }
+                            else
+                            {
+                                <i class="fa fa-tags"></i>
+                            }
+                        </span>
+                        <span class="cat-text">
+                            <strong>@c.Name</strong>
+                            <span>@c.Count product@(c.Count == 1 ? "" : "s")</span>
+                        </span>
+                        <i class="fa fa-angle-right cat-arrow" aria-hidden="true"></i>
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ===== Latest products ===== -->
+<section id="watches" class="section section-soft" aria-labelledby="latestTitle">
+    <div class="container">
+        <div class="section-head">
+            <div>
+                <span class="eyebrow">Just in</span>
+                <h2 id="latestTitle">Latest products</h2>
+            </div>
+            <a asp-controller="Shop" asp-action="Index" class="link-more">View all <i class="fa fa-long-arrow-right"></i></a>
+        </div>
+
+        @if (latest.Any())
+        {
+            <div class="product-grid">
+                @for (var i = 0; i < latest.Count; i++)
+                {
+                    <partial name="_ProductCard" model="latest[i]" view-data='new ViewDataDictionary(ViewData) { ["IsNew"] = i < 2 }' />
+                }
+            </div>
+            <div class="text-center mt-5">
+                <a asp-controller="Shop" asp-action="Index" class="btn-outline-brand">Browse all products</a>
+            </div>
+        }
+        else
+        {
+            <div class="empty-box">
+                <i class="fa fa-clock-o"></i>
+                <h3>New products are coming soon</h3>
+                <p>We're preparing our collection. Please check back shortly.</p>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- ===== About teaser ===== -->
+<section id="about" class="section about-band" aria-labelledby="aboutTitle">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-5 mb-4 mb-lg-0 text-center">
+                <img src="~/images/about-img.png" alt="A red smart watch" class="about-img" loading="lazy" />
+            </div>
+            <div class="col-lg-7">
+                <span class="eyebrow eyebrow-light">About us</span>
+                <h2 id="aboutTitle">Technology you'll love to wear and use</h2>
+                <p>
+                    At @store.Name we bring together smart watches, cameras and accessories in one easy place.
+                    Every product page shows the real price and how many pieces are in stock, so you always know what you're getting.
+                </p>
+                <p>
+                    Add what you like to your cart, place your order in under a minute, and pay in cash when it's delivered.
+                </p>
+                <a asp-controller="Home" asp-action="About" class="btn-brand">More about us</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ===== Contact ===== -->
+<section id="contact" class="section" aria-labelledby="contactTitle">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-5 mb-4 mb-lg-0">
+                <span class="eyebrow">Contact</span>
+                <h2 id="contactTitle">Have a question?</h2>
+                <p class="text-muted-2">
+                    Ask us about a product, an order or availability. Send a message and our team will reply as soon as possible.
+                </p>
+                <partial name="_ContactInfo" />
+            </div>
+            <div class="col-lg-7">
+                <div class="card-box">
+                    <partial name="_ContactForm" model='"home"' />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

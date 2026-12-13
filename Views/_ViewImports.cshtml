@@ -1,0 +1,7 @@
+﻿@using Watches
+@using Watches.Models
+@using Watches.Controllers
+@using Watches.Services
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject Microsoft.Extensions.Options.IOptions<Watches.Services.StoreSettings> StoreOptions
+@inject Watches.Services.CartService Cart

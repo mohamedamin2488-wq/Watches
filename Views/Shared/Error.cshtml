@@ -1,0 +1,22 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<section class="section">
+    <div class="container narrow text-center">
+        <div class="error-block">
+            <div class="error-code">500</div>
+            <h1>Something went wrong</h1>
+            <p>We couldn't load this page. Please try again in a moment.</p>
+            @if (Model?.ShowRequestId == true)
+            {
+                <p class="muted small">Reference: <code>@Model.RequestId</code></p>
+            }
+            <div class="error-actions">
+                <a asp-controller="Home" asp-action="Index" class="btn-outline-brand">Go to home page</a>
+                <a asp-controller="Shop" asp-action="Index" class="btn-brand">Visit the shop</a>
+            </div>
+        </div>
+    </div>
+</section>

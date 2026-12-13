@@ -1,0 +1,26 @@
+@{
+    var store = StoreOptions.Value;
+}
+<ul class="contact-list">
+    @if (!string.IsNullOrWhiteSpace(store.Phone))
+    {
+        <li><span class="ci-icon"><i class="fa fa-phone"></i></span><div><small>Phone</small><a href="tel:@store.Phone">@store.Phone</a></div></li>
+    }
+    @if (store.WhatsAppLink != null)
+    {
+        <li><span class="ci-icon"><i class="fa fa-whatsapp"></i></span><div><small>WhatsApp</small><a href="@store.WhatsAppLink" target="_blank" rel="noopener">@store.WhatsApp</a></div></li>
+    }
+    @if (!string.IsNullOrWhiteSpace(store.Email))
+    {
+        <li><span class="ci-icon"><i class="fa fa-envelope-o"></i></span><div><small>Email</small><a href="mailto:@store.Email">@store.Email</a></div></li>
+    }
+    @if (!string.IsNullOrWhiteSpace(store.Address))
+    {
+        <li><span class="ci-icon"><i class="fa fa-map-marker"></i></span><div><small>Address</small><a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(store.Address)" target="_blank" rel="noopener">@store.Address</a></div></li>
+    }
+    @if (!string.IsNullOrWhiteSpace(store.OpeningHours))
+    {
+        <li><span class="ci-icon"><i class="fa fa-clock-o"></i></span><div><small>Opening hours</small><span>@store.OpeningHours</span></div></li>
+    }
+    <li><span class="ci-icon"><i class="fa fa-money"></i></span><div><small>Payment</small><span>Cash on delivery</span></div></li>
+</ul>

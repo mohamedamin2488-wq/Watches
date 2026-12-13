@@ -1,0 +1,55 @@
+@model Watches.Models.ItemsInfo
+@{
+    var store = StoreOptions.Value;
+    var image = Model.ItemImages?.OrderBy(i => i.ImageId).FirstOrDefault()?.ImageName;
+    var isNew = ViewData["IsNew"] as bool? == true;
+    var inStock = Model.Qty > 0;
+}
+<article class="product-card searchable">
+    <a class="product-media" asp-controller="Shop" asp-action="Details" asp-route-id="@Model.ItemId" aria-label="@Model.ItemName">
+        @if (!string.IsNullOrEmpty(image))
+        {
+            <img src="@image" alt="@Model.ItemName" loading="lazy" />
+        }
+        else
+        {
+            <span class="product-noimg"><i class="fa fa-picture-o" aria-hidden="true"></i></span>
+        }
+        <span class="product-tags">
+            @if (isNew)
+            {
+                <span class="tag tag-new">New</span>
+            }
+            @if (!inStock)
+            {
+                <span class="tag tag-out">Sold out</span>
+            }
+            else if (Model.Qty <= 5)
+            {
+                <span class="tag tag-low">Only @Model.Qty left</span>
+            }
+        </span>
+    </a>
+    <div class="product-body">
+        @if (Model.Category != null)
+        {
+            <a class="product-cat" asp-controller="Shop" asp-action="Index" asp-route-category="@Model.CategoryId">@Model.Category.CategoryName</a>
+        }
+        <h3 class="product-title">
+            <a asp-controller="Shop" asp-action="Details" asp-route-id="@Model.ItemId">@Model.ItemName</a>
+        </h3>
+        <div class="product-foot">
+            <span class="price">@store.Price(Model.SalesPrice)</span>
+            @if (inStock)
+            {
+                <form asp-controller="Cart" asp-action="Add" method="post" class="js-add-to-cart">
+                    <input type="hidden" name="id" value="@Model.ItemId" />
+                    <input type="hidden" name="quantity" value="1" />
+                    <button type="submit" class="add-btn" aria-label="Add @Model.ItemName to cart" title="Add to cart">
+                        <i class="fa fa-shopping-bag"></i><span>Add</span>
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+</article>

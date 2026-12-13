@@ -1,0 +1,125 @@
+@model CheckoutViewModel
+@{
+    var store = StoreOptions.Value;
+    var cart = (CartSummary)ViewBag.Cart;
+    ViewData["Title"] = "Checkout";
+}
+
+<section class="page-hero page-hero-sm">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li><a asp-action="Index">Cart</a></li>
+                <li aria-current="page">Checkout</li>
+            </ol>
+        </nav>
+        <h1>Checkout</h1>
+    </div>
+</section>
+
+<section class="section pt-4">
+    <div class="container">
+        <form asp-action="Checkout" method="post" class="form-modern" novalidate>
+            <div class="row">
+                <div class="col-lg-7 mb-4">
+                    <div class="card-box">
+                        <div asp-validation-summary="ModelOnly" class="alert-box alert-err validation-box"></div>
+
+                        <h2 class="box-title"><span class="step">1</span> Your details</h2>
+                        <div class="form-row">
+                            <div class="col-md-6 form-field">
+                                <label asp-for="FullName"></label>
+                                <input asp-for="FullName" autocomplete="name" />
+                                <span asp-validation-for="FullName" class="field-err"></span>
+                            </div>
+                            <div class="col-md-6 form-field">
+                                <label asp-for="Phone"></label>
+                                <input asp-for="Phone" type="tel" autocomplete="tel" />
+                                <span asp-validation-for="Phone" class="field-err"></span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label asp-for="Email"></label>
+                            <input asp-for="Email" autocomplete="email" />
+                            <span asp-validation-for="Email" class="field-err"></span>
+                        </div>
+
+                        <h2 class="box-title mt-4"><span class="step">2</span> Delivery address</h2>
+                        <div class="form-row">
+                            <div class="col-md-4 form-field">
+                                <label asp-for="City"></label>
+                                <input asp-for="City" autocomplete="address-level2" />
+                                <span asp-validation-for="City" class="field-err"></span>
+                            </div>
+                            <div class="col-md-8 form-field">
+                                <label asp-for="Address"></label>
+                                <input asp-for="Address" autocomplete="street-address" placeholder="Street, building, floor, apartment" />
+                                <span asp-validation-for="Address" class="field-err"></span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label asp-for="Notes"></label>
+                            <textarea asp-for="Notes" rows="3" placeholder="Anything we should know about the delivery?"></textarea>
+                            <span asp-validation-for="Notes" class="field-err"></span>
+                        </div>
+
+                        <h2 class="box-title mt-4"><span class="step">3</span> Payment</h2>
+                        <div class="pay-option">
+                            <i class="fa fa-money"></i>
+                            <div>
+                                <strong>Cash on delivery</strong>
+                                <span>Pay in cash when you receive your order.</span>
+                            </div>
+                            <i class="fa fa-check-circle pay-check"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="card-box summary sticky-summary">
+                        <h2>Your order</h2>
+                        <ul class="mini-lines">
+                            @foreach (var line in cart.Lines)
+                            {
+                                <li>
+                                    <span class="mini-img">
+                                        @if (line.Image != null)
+                                        {
+                                            <img src="@line.Image" alt="" />
+                                        }
+                                        <span class="mini-qty">@line.Quantity</span>
+                                    </span>
+                                    <span class="mini-name">
+                                        @line.Item.ItemName
+                                        @if (line.Problem != null)
+                                        {
+                                            <small class="line-problem d-block">@line.Problem</small>
+                                        }
+                                    </span>
+                                    <span class="mini-price">@store.Price(line.LineTotal)</span>
+                                </li>
+                            }
+                        </ul>
+                        <div class="sum-row"><span>Subtotal</span><span>@store.Price(cart.Total)</span></div>
+                        <div class="sum-row"><span>Delivery</span><span class="muted">Confirmed with you</span></div>
+                        <div class="sum-row sum-total"><span>Total</span><span>@store.Price(cart.Total)</span></div>
+
+                        <button type="submit" class="btn-brand btn-block-brand mt-3" @(cart.HasProblems ? "disabled" : "")>
+                            <i class="fa fa-lock"></i> Place order
+                        </button>
+                        @if (cart.HasProblems)
+                        {
+                            <a asp-action="Index" class="back-link d-block text-center">Review your cart</a>
+                        }
+                        <p class="pay-note">By placing your order you agree to our <a asp-controller="Home" asp-action="Privacy">privacy policy</a>.</p>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

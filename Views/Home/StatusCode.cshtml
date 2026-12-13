@@ -1,0 +1,30 @@
+@{
+    var code = (int)(ViewData["Code"] ?? 404);
+    ViewData["Title"] = code == 404 ? "Page not found" : "Something went wrong";
+}
+
+<section class="section">
+    <div class="container narrow text-center">
+        <div class="error-block">
+            <div class="error-code">@code</div>
+            @if (code == 404)
+            {
+                <h1>We can't find that page</h1>
+                <p>The link may be broken, or the product was removed. Try searching for what you need.</p>
+                <form asp-controller="Shop" asp-action="Index" method="get" class="error-search" role="search">
+                    <input type="search" name="q" placeholder="Search products" aria-label="Search products" />
+                    <button type="submit" class="btn-brand"><i class="fa fa-search"></i> Search</button>
+                </form>
+            }
+            else
+            {
+                <h1>Something went wrong</h1>
+                <p>Please try again in a moment.</p>
+            }
+            <div class="error-actions">
+                <a asp-controller="Home" asp-action="Index" class="btn-outline-brand">Go to home page</a>
+                <a asp-controller="Shop" asp-action="Index" class="btn-brand">Visit the shop</a>
+            </div>
+        </div>
+    </div>
+</section>

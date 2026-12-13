@@ -1,0 +1,55 @@
+@model SalesInvoice
+@{
+    var store = StoreOptions.Value;
+    ViewData["Title"] = "Order placed";
+    var lines = Model.SalesItemBridges
+        .GroupBy(b => b.ItemId)
+        .Select(g => new
+        {
+            Item = g.First().Item,
+            Qty = g.Count(),
+            Total = g.Sum(b => b.SalesPrice),
+            Image = g.First().Item?.ItemImages.OrderBy(i => i.ImageId).FirstOrDefault()?.ImageName
+        })
+        .ToList();
+    var total = lines.Sum(l => l.Total);
+}
+
+<section class="section">
+    <div class="container narrow">
+        <div class="card-box confirm-box">
+            <div class="confirm-icon"><i class="fa fa-check"></i></div>
+            <h1>Thank you, @Model.Customer?.CustomerName!</h1>
+            <p class="lead-2">Your order has been placed. We'll use <strong>@Model.Customer?.CustomerPhone</strong> if we need to reach you about the delivery.</p>
+
+            <div class="order-meta">
+                <div><small>Order number</small><strong>#@Model.SalesInvoiceId</strong></div>
+                <div><small>Date</small><strong>@Model.Date.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong></div>
+                <div><small>Total</small><strong>@store.Price(total)</strong></div>
+                <div><small>Payment</small><strong>Cash on delivery</strong></div>
+            </div>
+
+            <ul class="mini-lines text-left">
+                @foreach (var l in lines)
+                {
+                    <li>
+                        <span class="mini-img">
+                            @if (l.Image != null)
+                            {
+                                <img src="@l.Image" alt="" />
+                            }
+                            <span class="mini-qty">@l.Qty</span>
+                        </span>
+                        <span class="mini-name">@l.Item?.ItemName</span>
+                        <span class="mini-price">@store.Price(l.Total)</span>
+                    </li>
+                }
+            </ul>
+
+            <p class="muted small">Delivering to: @Model.Customer?.CustomerAddress</p>
+            <p class="muted small">Keep your order number. If you have any question, <a asp-controller="Home" asp-action="Contact">contact us</a> and mention order #@Model.SalesInvoiceId.</p>
+
+            <a asp-controller="Shop" asp-action="Index" class="btn-brand mt-2">Continue shopping</a>
+        </div>
+    </div>
+</section>

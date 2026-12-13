@@ -1,0 +1,200 @@
+﻿@{
+    var store = StoreOptions.Value;
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string Active(string c, string? a = null) =>
+        string.Equals(ctrl, c, StringComparison.OrdinalIgnoreCase) &&
+        (a == null || string.Equals(act, a, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+
+    var pageTitle = ViewData["Title"] is string t && !string.IsNullOrWhiteSpace(t)
+        ? $"{t} | {store.Name}"
+        : $"{store.Name} | {store.Tagline}";
+    var description = ViewData["Description"] as string ?? store.Description;
+    var ogImage = ViewData["OgImage"] as string;
+    var canonical = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
+    var cartCount = Cart.Count;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+    <title>@pageTitle</title>
+    <meta name="description" content="@description" />
+    <meta name="theme-color" content="#3b4a6b" />
+    <link rel="canonical" href="@canonical" />
+
+    <!-- Social sharing -->
+    <meta property="og:site_name" content="@store.Name" />
+    <meta property="og:title" content="@pageTitle" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="@canonical" />
+    @if (!string.IsNullOrEmpty(ogImage))
+    {
+        <meta property="og:image" content="@($"{Context.Request.Scheme}://{Context.Request.Host}{ogImage}")" />
+    }
+
+    <link rel="icon" href="~/images/favicon.png" type="image/png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/bootstrap.css" />
+    <link rel="stylesheet" href="~/css/font-awesome.min.css" />
+    <link rel="stylesheet" href="~/css/store.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- ===== Header ===== -->
+    <header class="site-header" id="siteHeader">
+        <div class="container">
+            <nav class="navbar navbar-expand-lg site-nav" aria-label="Main navigation">
+                <a class="brand" asp-controller="Home" asp-action="Index" aria-label="@store.Name home">
+                    <span class="brand-mark" aria-hidden="true"><i class="fa fa-clock-o"></i></span>
+                    <span class="brand-name">@store.Name</span>
+                </a>
+
+                <div class="header-actions order-lg-3">
+                    <button type="button" class="icon-btn" id="searchToggle" aria-label="Search products" aria-expanded="false" aria-controls="headerSearch">
+                        <i class="fa fa-search"></i>
+                    </button>
+                    <a class="icon-btn cart-btn @Active("Cart")" asp-controller="Cart" asp-action="Index" aria-label="Cart, @cartCount items">
+                        <i class="fa fa-shopping-bag"></i>
+                        <span class="cart-badge @(cartCount == 0 ? "d-none" : "")" id="cartBadge">@cartCount</span>
+                    </a>
+                    <button class="navbar-toggler icon-btn" type="button" data-toggle="collapse" data-target="#mainMenu"
+                            aria-controls="mainMenu" aria-expanded="false" aria-label="Open menu">
+                        <i class="fa fa-bars"></i>
+                    </button>
+                </div>
+
+                <div class="collapse navbar-collapse order-lg-2" id="mainMenu">
+                    <ul class="navbar-nav mx-auto">
+                        <li class="nav-item"><a class="nav-link @Active("Home", "Index")" asp-controller="Home" asp-action="Index">Home</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("Shop")" asp-controller="Shop" asp-action="Index">Shop</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("Home", "About")" asp-controller="Home" asp-action="About">About</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("Home", "Contact")" asp-controller="Home" asp-action="Contact">Contact</a></li>
+                    </ul>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Search bar (opens under the header) -->
+        <div class="header-search" id="headerSearch" hidden>
+            <div class="container">
+                <form asp-controller="Shop" asp-action="Index" method="get" role="search">
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                    <input type="search" name="q" placeholder="Search watches, cameras..." aria-label="Search products" autocomplete="off" />
+                    <button type="submit" class="btn-brand btn-sm">Search</button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <main id="main">
+        @RenderBody()
+    </main>
+
+    <!-- ===== Footer ===== -->
+    <footer class="site-footer">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 col-md-6 footer-col">
+                    <a class="brand brand-light" asp-controller="Home" asp-action="Index">
+                        <span class="brand-mark" aria-hidden="true"><i class="fa fa-clock-o"></i></span>
+                        <span class="brand-name">@store.Name</span>
+                    </a>
+                    <p class="footer-about">@store.Description</p>
+                    @if (store.HasSocial)
+                    {
+                        <div class="social">
+                            @if (!string.IsNullOrWhiteSpace(store.Facebook))
+                            {
+                                <a href="@store.Facebook" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa fa-facebook"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(store.Instagram))
+                            {
+                                <a href="@store.Instagram" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa fa-instagram"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(store.Twitter))
+                            {
+                                <a href="@store.Twitter" target="_blank" rel="noopener" aria-label="X (Twitter)"><i class="fa fa-twitter"></i></a>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(store.TikTok))
+                            {
+                                <a href="@store.TikTok" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa fa-music"></i></a>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="col-lg-2 col-md-6 col-6 footer-col">
+                    <h4>Shop</h4>
+                    <ul class="footer-links">
+                        <li><a asp-controller="Shop" asp-action="Index">All products</a></li>
+                        <li><a asp-controller="Shop" asp-action="Index" asp-route-sort="newest">New arrivals</a></li>
+                        <li><a asp-controller="Shop" asp-action="Index" asp-route-instock="true">In stock</a></li>
+                        <li><a asp-controller="Cart" asp-action="Index">Your cart</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-2 col-md-6 col-6 footer-col">
+                    <h4>Company</h4>
+                    <ul class="footer-links">
+                        <li><a asp-controller="Home" asp-action="About">About us</a></li>
+                        <li><a asp-controller="Home" asp-action="Contact">Contact</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy">Privacy policy</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-4 col-md-6 footer-col">
+                    <h4>Get in touch</h4>
+                    <ul class="footer-contact">
+                        @if (!string.IsNullOrWhiteSpace(store.Phone))
+                        {
+                            <li><i class="fa fa-phone"></i><a href="tel:@store.Phone">@store.Phone</a></li>
+                        }
+                        @if (store.WhatsAppLink != null)
+                        {
+                            <li><i class="fa fa-whatsapp"></i><a href="@store.WhatsAppLink" target="_blank" rel="noopener">WhatsApp: @store.WhatsApp</a></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(store.Email))
+                        {
+                            <li><i class="fa fa-envelope-o"></i><a href="mailto:@store.Email">@store.Email</a></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(store.Address))
+                        {
+                            <li><i class="fa fa-map-marker"></i><span>@store.Address</span></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(store.OpeningHours))
+                        {
+                            <li><i class="fa fa-clock-o"></i><span>@store.OpeningHours</span></li>
+                        }
+                        <li><i class="fa fa-comments-o"></i><a asp-controller="Home" asp-action="Contact">Send us a message</a></li>
+                    </ul>
+                    <div class="footer-pay"><i class="fa fa-money"></i> Cash on delivery</div>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <span>&copy; @DateTime.Now.Year @store.Name. All rights reserved.</span>
+                <a asp-controller="Home" asp-action="Privacy">Privacy policy</a>
+            </div>
+        </div>
+    </footer>
+
+    <button type="button" class="to-top" id="toTop" aria-label="Back to top"><i class="fa fa-angle-up"></i></button>
+    <div class="toast-area" id="toastArea" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="~/js/jquery-3.4.1.min.js"></script>
+    <script src="~/js/bootstrap.js"></script>
+    <script src="~/js/store.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

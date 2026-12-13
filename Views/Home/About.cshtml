@@ -1,0 +1,95 @@
+@{
+    var store = StoreOptions.Value;
+    ViewData["Title"] = "About us";
+    ViewData["Description"] = $"About {store.Name}: {store.Tagline}. Order online and pay cash on delivery.";
+}
+
+<section class="page-hero">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li aria-current="page">About</li>
+            </ol>
+        </nav>
+        <h1>About @store.Name</h1>
+        <p>@store.Tagline</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6 mb-4 mb-lg-0">
+                <span class="eyebrow">Who we are</span>
+                <h2>Smart gear, simple shopping</h2>
+                <p>
+                    @store.Name is an online store for smart watches, cameras and accessories.
+                    We keep our collection focused, so it's easy to compare products and find the one that fits you.
+                </p>
+                <p>
+                    Every product page shows the real price and how many pieces are in stock right now.
+                    When you order, there's no account to create and no card needed. You pay in cash when the order arrives.
+                </p>
+                <div class="about-actions">
+                    <a asp-controller="Shop" asp-action="Index" class="btn-brand">Browse products</a>
+                    <a asp-controller="Home" asp-action="Contact" class="btn-outline-brand">Contact us</a>
+                </div>
+            </div>
+            <div class="col-lg-6 text-center">
+                <div class="about-visual">
+                    <img src="~/images/about-img.png" alt="A red smart watch" />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section section-soft">
+    <div class="container">
+        <div class="section-head center">
+            <div>
+                <span class="eyebrow">How it works</span>
+                <h2>Ordering takes a minute</h2>
+            </div>
+        </div>
+        <div class="steps">
+            <div class="step-card">
+                <span class="step-num">1</span>
+                <i class="fa fa-search"></i>
+                <h3>Find your product</h3>
+                <p>Browse by category or search. Check the price, photos and stock.</p>
+            </div>
+            <div class="step-card">
+                <span class="step-num">2</span>
+                <i class="fa fa-shopping-bag"></i>
+                <h3>Add to cart</h3>
+                <p>Choose the quantity and add it to your cart. Keep shopping or check out.</p>
+            </div>
+            <div class="step-card">
+                <span class="step-num">3</span>
+                <i class="fa fa-file-text-o"></i>
+                <h3>Place your order</h3>
+                <p>Enter your name, phone and address. You'll get an order number right away.</p>
+            </div>
+            <div class="step-card">
+                <span class="step-num">4</span>
+                <i class="fa fa-money"></i>
+                <h3>Pay on delivery</h3>
+                <p>Receive your order and pay in cash. Simple.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="cta-band">
+            <div>
+                <h2>Have a question before you buy?</h2>
+                <p>Ask us about any product, availability or your order.</p>
+            </div>
+            <a asp-controller="Home" asp-action="Contact" class="btn-brand">Send us a message</a>
+        </div>
+    </div>
+</section>

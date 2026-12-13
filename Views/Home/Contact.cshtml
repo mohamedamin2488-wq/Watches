@@ -1,0 +1,42 @@
+@{
+    var store = StoreOptions.Value;
+    ViewData["Title"] = "Contact us";
+    ViewData["Description"] = $"Contact {store.Name}. Ask about a product, availability or your order.";
+}
+
+<section class="page-hero">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="crumbs">
+                <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li aria-current="page">Contact</li>
+            </ol>
+        </nav>
+        <h1>Contact us</h1>
+        <p>Questions about a product or an order? We're happy to help.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-4 mb-4">
+                <div class="card-box h-100">
+                    <h2 class="box-title">Get in touch</h2>
+                    <partial name="_ContactInfo" />
+                    <div class="faq-mini">
+                        <h3>Before you write</h3>
+                        <p><strong>How do I pay?</strong> In cash when your order is delivered.</p>
+                        <p><strong>Have an order?</strong> Please include your order number in the message.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="card-box">
+                    <h2 class="box-title">Send a message</h2>
+                    <partial name="_ContactForm" model='"contact"' />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
